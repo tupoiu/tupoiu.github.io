@@ -15,6 +15,9 @@ https://okmij.org/ftp/ML/generalization/sound_eager.ml
 Collection of system design essays from LaoJi
 https://www.benkuhn.net/progessays/
 
+Lecture notes on decision processes in organisations
+https://jespersimonsen.dk/Downloads/Simon-introduction.pdf
+
 Command line function to start hosting the current working directory on localhost:8000
 ```python -m http.server```
 
