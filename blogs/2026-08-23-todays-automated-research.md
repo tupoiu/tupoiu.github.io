@@ -1,4 +1,4 @@
-## Tiers of automated research
+## Today's automated research
 ### A short 2026-07-19 Claude model taxonomy
  - Claude Sonnet 5 - The model the general population of Kidlington has access to for free.
  - Claude Opus 4.8 - The model most software engineers in my company have been using daily to do their coding work - capable of writing and reading code to the standard of a software engineer.
@@ -51,7 +51,11 @@ Call to action: Partial inoculation: humility - [Misinformation Susceptibility T
 
 This is exhausting (I speak for myself), so I believe digital hygiene is also necessary, to reduce the amount of claims that you need to verify that you're exposed to. I try and do this by reducing exposure to news which is primarily made to entertain rather than inform or educate.
 
-[^1]: [Claude Sonnet 5 System Card - Google Docs](https://www-cdn.anthropic.com/283ef97c476cf442c91d9a37d5b214242a55bb92/Claude%20Sonnet%205%20System%20Card.pdf) - Safety and capability data for Claude Sonnet 5
+### Postscript
+
+After writing this blog, I threw it to claude to do a quick review. It found a few more nuances in the Norway wealth tax claim rabbit hole (I won't go into them here, for lack of space, but "review this article: {link}" should unearth them for you).
+
+[^1]: [Claude Sonnet 5 System Card](https://www-cdn.anthropic.com/283ef97c476cf442c91d9a37d5b214242a55bb92/Claude%20Sonnet%205%20System%20Card.pdf) - Safety and capability data for Claude Sonnet 5
 [^2]:  To be honest it was a little harder to find concrete evidence of Mythos cybersecurity superiority than I expected. If you trust mozilla on their disclosure of vulnerabilities, this should be sufficient, though: [The zero-days are numbered](https://blog.mozilla.org/en/firefox/privacy-security/ai-security-zero-day-vulnerabilities/) - Firefox blog on working with Anthropic's Mythos to find vulnerabilities.
 [^3]: [Norway’s Historical Experience with Taxing & Regulating the Exploitation of Its Natural Resources - regjeringen.no](https://www.regjeringen.no/en/whats-new/henry-george-lecture-at-st.-johns-university-norways-historical-experience-with-taxing-regulating-the-exploitation-of-its-natural-resources/id3062492/) A talk by the Norweigan Minister of Finance at a university in New York about how Georgist land value taxes (originally applied to hydropower, then later to oil) shape Norweigan tax policy.
 [^4]: [Exit tax - The Norwegian Tax Administration](https://www.skatteetaten.no/en/person/taxes/get-the-taxes-right/abroad/exit-tax/) - Norway's exit tax. It applies to shares, options, and securities (and some other financial instruments).
