@@ -9,7 +9,7 @@ blog_paths = [path for path in os.listdir("blogs")
               and not path.startswith("_")]
 
 # Start with the latest blog
-blog_paths = list(reversed(blog_paths))
+blog_paths = list(reversed(sorted(blog_paths)))
 
 for blog_path in blog_paths:
     content = open(f"blogs/{blog_path}").read()
