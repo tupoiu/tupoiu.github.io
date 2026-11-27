@@ -1,3 +1,4 @@
+## Perplexity is not a robust measure to use for safety evaluation
 
 On 2026-11-22, Chief Scientist at OpenAI Jakub Pachocki [Perplexity and Intelligence | OpenAI](https://openai.com/index/perplexity-and-intelligence/) made a proposal:
 
