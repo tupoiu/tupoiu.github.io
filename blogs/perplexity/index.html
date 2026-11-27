@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Perplexity is not a robust measure to use for safety evaluation</title>
+	<link rel="stylesheet" href="../../main.css">
+	<style>
+		body {
+			text-align: left;
+			background: #f4f4f1;
+			color: #222;
+			font: 16px/1.65 Georgia, "Times New Roman", serif;
+		}
+		main {
+			box-sizing: border-box;
+			max-width: 860px;
+			margin: 0 auto;
+			padding: 2rem clamp(1.25rem, 5vw, 3rem) 4rem;
+			background: #fff;
+			min-height: 100vh;
+		}
+		h2 {
+			font: 700 2rem/1.2 Georgia, "Times New Roman", serif;
+			color: #222;
+		}
+		h3 {
+			margin-top: 2rem;
+		}
+		pre {
+			overflow-x: auto;
+			padding: 1rem;
+			background: #f2f2ef;
+			line-height: 1.45;
+		}
+		code {
+			font-family: Consolas, "Courier New", monospace;
+		}
+		blockquote {
+			margin-left: 0;
+			padding-left: 1rem;
+			border-left: 3px solid #9a5c36;
+			color: #555;
+		}
+		table {
+			border-collapse: collapse;
+			max-width: 100%;
+			display: block;
+			overflow-x: auto;
+			font-size: 0.9rem;
+		}
+		th, td {
+			padding: 0.45rem 0.65rem;
+			border: 1px solid #d5d5d0;
+			text-align: left;
+		}
+		img {
+			max-width: 100%;
+			height: auto;
+		}
+	</style>
+</head>
+<body>
+	<main id="article" aria-live="polite"></main>
+	<script src="../../libs/marked.js"></script>
+	<script>
+		fetch("../2026-11-27-perplexity-as-a-measure.md")
+			.then(response => {
+				if (!response.ok) throw new Error("Could not load the article.");
+				return response.text();
+			})
+			.then(markdown => {
+				document.getElementById("article").innerHTML = marked.parse(markdown);
+			})
+			.catch(() => {
+				document.getElementById("article").textContent = "The article could not be loaded.";
+			});
+	</script>
+</body>
+</html>
