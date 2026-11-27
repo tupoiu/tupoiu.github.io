@@ -33,6 +33,14 @@
 		</div>
 		<p id="footer">&copy; Peter Job 2022</p>
 	</div></div>
+	<script src="libs/marked.js"></script>
+	<script>
+		for (const article of document.querySelectorAll(".blog-markdown")) {
+			const source = article.querySelector("textarea");
+			if (!source) continue;
+			article.innerHTML = marked.parse(source.value);
+		}
+	</script>
 </body>
 <script src="typescript/dist/text_search.js"></script>
 <script src="typescript/dist/shader-bg.js"></script>
