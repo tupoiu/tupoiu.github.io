@@ -17,6 +17,9 @@ document.getElementById("nebula-viewer").innerHTML = `
 						<option value="max">Lighten</option>
 					</select>
 				</label>
+			</div>
+			<div class="global">
+				<span>Presets</span>
 				<button id="preset2005" type="button">2005 release colours</button>
 				<button id="presetPurple" type="button">Purple</button>
 				<button id="presetChristmas" type="button">Christmas</button>
