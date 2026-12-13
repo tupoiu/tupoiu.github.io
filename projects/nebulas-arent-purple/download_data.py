@@ -8,6 +8,7 @@ Run one part at a time:
   uv run download_data.py probe            # only to refresh manifest.csv
   uv run download_data.py download quick
   uv run download_data.py trim quick
+  uv run download_data.py export-f32 quick
   uv run download_data.py finished
   uv run download_data.py export quick     # PNGs for the web page
 
@@ -30,6 +31,7 @@ and keeps a WCS.
 """
 
 import csv
+import json
 import urllib.request
 import warnings
 from enum import Enum
@@ -178,6 +180,54 @@ def trim_cmd(dataset: DataSet, out: Path = OUT, max_side: int = 2048):
     box = (b[:, 0].min(), b[:, 1].max(), b[:, 2].min(), b[:, 3].max())
     for path in paths:
         trim(path, out / "trimmed" / dataset.value / path.name.replace(".fits", "_trim.fits"), box, max_side)
+
+
+@app.command("export-f32")
+def export_f32_cmd(dataset: DataSet, out: Path = OUT):
+    """Write OUT/trimmed/<set>/*.fits as float32 .f32 + .json into OUT/export/<set>/."""
+    paths = sorted((out / "trimmed" / dataset.value).glob("*_trim.fits"))
+    if not paths:
+        print(f"no trimmed files for {dataset.value}; run trim first")
+        raise typer.Exit(1)
+    dest = out / "export" / dataset.value
+    dest.mkdir(parents=True, exist_ok=True)
+    index = []
+    for path in paths:
+        header = fits.getheader(path)
+        # Rows flipped so row 0 is the top of the image, as canvas expects.
+        data = fits.getdata(path).astype("<f4")[::-1]
+        raw_path = out / "raw" / dataset.value / path.name.replace("_trim.fits", ".fits")
+        raw0, raw_sci = fits.getheader(raw_path, 0), fits.getheader(raw_path, "SCI")
+        raw = lambda key: raw_sci.get(key, raw0.get(key))
+        finite = data[np.isfinite(data)]
+        stem = path.name.removesuffix("_trim.fits")
+        meta = {
+            "file": f"{stem}.f32",
+            "dtype": "float32-le",
+            "width": data.shape[1],
+            "height": data.shape[0],
+            "row_order": "top-down",
+            "nan": "no data",
+            "filter": header.get("FILTER"),
+            "date_obs": header.get("DATE-OBS"),
+            "instrument": header.get("INSTRUME"),
+            "proposal": header.get("PROPOSID"),
+            "target": header.get("TARGNAME"),
+            "binning": header.get("BINNING"),
+            "bunit": raw("BUNIT"),
+            "exptime": raw("EXPTIME"),
+            "photflam": raw("PHOTFLAM"),
+            "photplam": raw("PHOTPLAM"),
+            "min": float(finite.min()),
+            "max": float(finite.max()),
+            "percentiles": {str(q): float(v) for q, v in zip([1, 5, 50, 95, 99, 99.5, 99.9], np.percentile(finite, [1, 5, 50, 95, 99, 99.5, 99.9]))},
+            "wcs_fits_rows_bottom_up": dict(WCS(header).to_header()),
+        }
+        (dest / f"{stem}.f32").write_bytes(data.tobytes())
+        (dest / f"{stem}.json").write_text(json.dumps(meta, indent=2, default=str))
+        index.append({"filter": meta["filter"], "json": f"{stem}.json", "f32": meta["file"]})
+        print(f"  {stem}: {meta['width']}x{meta['height']}")
+    (dest / "index.json").write_text(json.dumps(index, indent=2))
 
 
 @app.command("finished")
