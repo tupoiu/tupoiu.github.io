@@ -64,6 +64,7 @@
 				</label>
 				<button id="preset2005" type="button">2005 release colours</button>
 				<button id="presetPurple" type="button">Purple</button>
+				<button id="presetChristmas" type="button">Christmas</button>
 			</div>
 			<div class="global">
 				<button id="copyConfig" type="button">Copy configuration as JSON</button>
@@ -340,6 +341,19 @@ function applyConfig(cfg) {
 		for (const P of PARAMS) setControl(L.inputs[P.key], c[P.key], "input");
 	}
 }
+
+// Christmas: red DoG of the continuum, green Sobel edges of [O I]. Other filters hidden.
+const DEFAULTS = Object.fromEntries(PARAMS.map(P => [P.key, P.value]));
+const CHRISTMAS = {
+	blend: "add",
+	layers: {
+		f502n: { visible: false },
+		f547m: { ...DEFAULTS, visible: true, color: "#ff2020", mode: "dog", gain: 8 },
+		f631n: { ...DEFAULTS, visible: true, color: "#20d040", mode: "edges", blur: 1 },
+		f673n: { visible: false },
+	},
+};
+document.getElementById("presetChristmas").addEventListener("click", () => applyConfig(CHRISTMAS));
 
 document.getElementById("copyConfig").addEventListener("click", () => {
 	const text = JSON.stringify(getConfig(), null, 2);
