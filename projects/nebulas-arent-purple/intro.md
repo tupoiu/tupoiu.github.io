@@ -1,7 +1,11 @@
 ## Nebulae aren't purple
 
-The Crab Nebula (M1) as Hubble's WFPC2 camera saw it in 1999–2000. Each of its four filters records one narrow slice of light, in greyscale. The colours in a press image are a choice. Here you make that choice: each filter is its own layer, with its own colour and processing.
+My buddy Ian sent me the wikipedia page for the Crab Nebula recently. I thought it would be cool to make a visualiser tool for them which gives the user more creative freedom.
 
-Three filters each isolate one emission line. Together they show the layers of each filament. The pulsar's wind nebula lights the filaments from inside. The side facing it is most ionised ([O III]). Deeper in is partly ionised gas ([S II]). The shielded core is neutral ([O I]). The filaments are mostly hydrogen, but these lines show the structure best. The fourth filter shows the continuum glow between the filaments.
+They make the pictures by having a camera with a wheel of filters, each for a different wavelength (or a little range of wavelengths), and then you get a set of greyscale images out, one for each filtered picture. Those greyscale images can be represented with any colours, and any sort of stacking, which is what this site is about.
 
-The default colours follow the [2005 ESA/Hubble release](https://esahubble.org/news/heic0515/).
+Mess around with the settings and filters on each colour gradient and make something cool.
+
+[Crab Nebula Wikipedia](https://en.wikipedia.org/wiki/Crab_Nebula)
+
+The default Crab colours follow the [2005 ESA/Hubble release](https://esahubble.org/news/heic0515/).
