@@ -37,6 +37,8 @@
 	fieldset p.sub { margin: 0.2rem 0 0.5rem; }
 	a { color: inherit; }
 	.global { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; }
+	.global + .global, #configMsg { margin-top: 0.5rem; }
+	textarea { width: 100%; box-sizing: border-box; margin-top: 0.5rem; font: 12px/1.3 ui-monospace, Consolas, monospace; }
 </style>
 </head>
 <body>
@@ -63,6 +65,12 @@
 				<button id="preset2005" type="button">2005 release colours</button>
 				<button id="presetPurple" type="button">Purple</button>
 			</div>
+			<div class="global">
+				<button id="copyConfig" type="button">Copy configuration as JSON</button>
+				<button id="importConfig" type="button">Import JSON</button>
+			</div>
+			<div class="sub" id="configMsg"></div>
+			<textarea id="configText" rows="6" spellcheck="false" placeholder="Paste a configuration here, then press Import JSON."></textarea>
 		</fieldset>
 		<div id="layers" class="controls"></div>
 	</div>
@@ -299,6 +307,61 @@ function setColors(colors) {
 document.getElementById("blend").addEventListener("change", schedule);
 document.getElementById("preset2005").addEventListener("click", () => setColors(FILTERS.map(f => f.color)));
 document.getElementById("presetPurple").addEventListener("click", () => setColors(["#8a2be2", "#4b0082", "#c03cff", "#ff40c0"]));
+
+// ---------- share configuration ----------
+
+const configText = document.getElementById("configText");
+const configMsg = document.getElementById("configMsg");
+
+function getConfig() {
+	return {
+		version: 1,
+		dataset: "quick",
+		blend: document.getElementById("blend").value,
+		layers: Object.fromEntries(layers.map(L => [L.id, { visible: L.visible, color: L.color, mode: L.mode, ...L.p }])),
+	};
+}
+
+function setControl(el, value, event) {
+	if (!el || value === undefined) return;
+	if (el.type === "checkbox") el.checked = !!value;
+	else el.value = value;
+	el.dispatchEvent(new Event(event));
+}
+
+function applyConfig(cfg) {
+	setControl(document.getElementById("blend"), cfg.blend, "change");
+	for (const L of layers) {
+		const c = cfg.layers?.[L.id];
+		if (!c) continue;
+		setControl(document.getElementById(`${L.id}-on`), c.visible, "change");
+		setControl(document.getElementById(`${L.id}-color`), c.color, "input");
+		setControl(document.getElementById(`${L.id}-mode`), c.mode, "change");
+		for (const P of PARAMS) setControl(L.inputs[P.key], c[P.key], "input");
+	}
+}
+
+document.getElementById("copyConfig").addEventListener("click", () => {
+	const text = JSON.stringify(getConfig(), null, 2);
+	configText.value = text;
+	const fallback = () => {
+		configText.select();
+		configMsg.textContent = "Your browser blocked copying. The JSON below is selected: copy it by hand.";
+	};
+	try {
+		navigator.clipboard.writeText(text).then(() => { configMsg.textContent = "Copied to clipboard."; }, fallback);
+	} catch { fallback(); }
+});
+
+document.getElementById("importConfig").addEventListener("click", () => {
+	if (!layers.length) { configMsg.textContent = "The filters are still loading. Try again in a moment."; return; }
+	try {
+		applyConfig(JSON.parse(configText.value));
+		configMsg.textContent = "Imported.";
+	} catch (e) {
+		configMsg.textContent = `Could not read that JSON: ${e.message}`;
+	}
+});
 
 // ---------- loading ----------
 
