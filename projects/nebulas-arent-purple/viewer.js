@@ -267,7 +267,6 @@ document.getElementById("fullscreen").addEventListener("click", () => {
 	canvas.requestFullscreen?.().catch(e => { statusEl.textContent = `Fullscreen was refused: ${e.message}`; });
 });
 document.getElementById("preset2005").addEventListener("click", () => setColors(FILTERS.map(f => f.color)));
-document.getElementById("presetPurple").addEventListener("click", () => setColors(["#8a2be2", "#4b0082", "#c03cff", "#ff40c0"]));
 
 // ---------- share configuration ----------
 
@@ -313,6 +312,18 @@ const CHRISTMAS = {
 	},
 };
 document.getElementById("presetChristmas").addEventListener("click", () => applyConfig(CHRISTMAS));
+
+// Purple: three flat purple-to-green layers, plus a faint DoG of [S II].
+const PURPLE = {
+	blend: "add",
+	layers: {
+		f502n: { visible: true, color: "#359251", mode: "none", intensity: 1, gamma: 1, black: 0.05, white: 1, dx: 0, dy: -1, blur: 0, gain: 4, s1: 1, s2: 4 },
+		f547m: { visible: true, color: "#400080", mode: "none", intensity: 1, gamma: 1, black: 0.05, white: 1, dx: 0, dy: 0, blur: 0, gain: 4, s1: 1, s2: 4 },
+		f631n: { visible: true, color: "#c03cff", mode: "none", intensity: 1, gamma: 1, black: 0.05, white: 1, dx: 0, dy: 0, blur: 0, gain: 4, s1: 1, s2: 4 },
+		f673n: { visible: true, color: "#4542ff", mode: "dog", intensity: 0.5, gamma: 1.1, black: 0.05, white: 1, dx: 0, dy: 0, blur: 0, gain: 20, s1: 1, s2: 4 },
+	},
+};
+document.getElementById("presetPurple").addEventListener("click", () => applyConfig(PURPLE));
 
 document.getElementById("copyConfig").addEventListener("click", () => {
 	const text = JSON.stringify(getConfig(), null, 2);
