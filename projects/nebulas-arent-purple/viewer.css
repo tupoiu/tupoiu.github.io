@@ -22,3 +22,4 @@
 #nebula-viewer .params { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0.3rem 1rem; }
 #nebula-viewer .global + .global, #nebula-viewer #configMsg { margin-top: 0.5rem; }
 #nebula-viewer textarea { width: 100%; box-sizing: border-box; margin-top: 0.5rem; font: 12px/1.3 ui-monospace, Consolas, monospace; }
+#nebula-viewer canvas:fullscreen { width: 100%; height: 100%; max-width: none; object-fit: contain; }

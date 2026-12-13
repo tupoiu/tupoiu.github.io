@@ -4,7 +4,7 @@ document.getElementById("nebula-viewer").innerHTML = `
 <div class="wrap">
 	<div class="view">
 		<canvas id="out" width="1257" height="1462"></canvas>
-		<div class="status" id="status">Loading filters…</div>
+		<div class="status"><button id="fullscreen" type="button">Fullscreen</button> <span id="status">Loading filters…</span></div>
 	</div>
 	<div class="controls">
 		<fieldset>
@@ -260,6 +260,9 @@ function setColors(colors) {
 }
 
 document.getElementById("blend").addEventListener("change", schedule);
+document.getElementById("fullscreen").addEventListener("click", () => {
+	canvas.requestFullscreen?.().catch(e => { statusEl.textContent = `Fullscreen was refused: ${e.message}`; });
+});
 document.getElementById("preset2005").addEventListener("click", () => setColors(FILTERS.map(f => f.color)));
 document.getElementById("presetPurple").addEventListener("click", () => setColors(["#8a2be2", "#4b0082", "#c03cff", "#ff40c0"]));
 
