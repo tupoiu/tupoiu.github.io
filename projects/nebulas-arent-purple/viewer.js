@@ -388,6 +388,7 @@ function applyConfig(cfg) {
 
 // Christmas: red DoG of the continuum, green Sobel edges of [O I], over the other two lines.
 const CHRISTMAS = {
+	dataset: "quick",
 	blend: "add",
 	layers: {
 		f502n: { visible: true, color: "#29ffd4", mode: "none", intensity: 0.45, black: 0.05, white: 1, gamma: 1, blur: 0, dx: 0, dy: 0, gain: 4, s1: 1, s2: 4 },
@@ -399,6 +400,7 @@ const CHRISTMAS = {
 
 // Purple: three flat purple-to-green layers, plus a faint DoG of [S II].
 const PURPLE = {
+	dataset: "quick",
 	blend: "add",
 	layers: {
 		f502n: { visible: true, color: "#359251", mode: "none", intensity: 1, gamma: 1, black: 0.05, white: 1, dx: 0, dy: 0, blur: 0, gain: 4, s1: 1, s2: 4 },
@@ -408,18 +410,11 @@ const PURPLE = {
 	},
 };
 
-// Presets name their filters, so each one only fits its own target.
-const PRESET_2005 = { layers: Object.fromEntries(Object.entries(TARGETS.quick.colors).map(([id, color]) => [id, { color }])) };
+// Each preset names its source image. Clicking one loads that image fresh, then applies it.
+const PRESET_2005 = { dataset: "quick", layers: Object.fromEntries(Object.entries(TARGETS.quick.colors).map(([id, color]) => [id, { color }])) };
 const PRESETS = { preset2005: PRESET_2005, presetPurple: PURPLE, presetChristmas: CHRISTMAS };
 for (const [id, cfg] of Object.entries(PRESETS)) {
-	document.getElementById(id).addEventListener("click", () => applyConfig(cfg));
-}
-function updatePresets() {
-	for (const id of Object.keys(PRESETS)) {
-		const b = document.getElementById(id);
-		b.disabled = !dataset.startsWith("quick");
-		b.title = b.disabled ? "Made for the Crab Nebula" : "";
-	}
+	document.getElementById(id).addEventListener("click", () => openItem({ key: id, cfg }));
 }
 
 // ---------- gallery ----------
@@ -444,7 +439,7 @@ function storeSaved(items) {
 }
 
 function galleryItems() {
-	const presets = Object.entries(PRESETS).map(([id, cfg]) => ({ key: id, name: PRESET_NAMES[id], cfg: { dataset: "quick", ...cfg } }));
+	const presets = Object.entries(PRESETS).map(([id, cfg]) => ({ key: id, name: PRESET_NAMES[id], cfg }));
 	const saved = loadSaved().map((it, i) => ({ key: `saved-${i}`, saved: i, name: it.name, cfg: it.cfg, thumb: it.thumb }));
 	return [...presets, ...saved];
 }
@@ -585,7 +580,6 @@ function loadDataset(set, fresh = false) {
 			layers.push(L);
 			buildControls(L);
 		});
-		updatePresets();
 		if (keep) applyConfig(keep);
 		schedule();
 	}).catch(e => { if (token === loadToken) statusEl.textContent = e.message; });
