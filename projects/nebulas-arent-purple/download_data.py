@@ -336,7 +336,7 @@ def export_cmd(dataset: DataSet, out: Path = OUT, soft: float = 0.05, zoom: bool
     suffix = "_zoom.fits" if zoom else "_trim.fits"
     for path in sorted((out / "trimmed" / dataset.value).glob(f"*{suffix}")):
         data = fits.getdata(path)
-        filt = next(f for f in FILTERS if f.lower() in path.name)
+        filt = fits.getheader(path)["FILTER"]
         lo, hi = np.nanpercentile(data, [0.5, 99.9])
         x = np.clip((np.nan_to_num(data, nan=lo) - lo) / (hi - lo), 0, 1)
         x = np.arcsinh(x / soft) / np.arcsinh(1 / soft)
