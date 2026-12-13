@@ -10,6 +10,15 @@ document.getElementById("nebula-viewer").innerHTML = `
 		<fieldset>
 			<legend>Composite</legend>
 			<div class="global">
+				<label>Image <select id="target"></select></label>
+				<label>Crop
+					<select id="crop">
+						<option value="">Full</option>
+						<option value="-zoom">Zoom (native pixels)</option>
+					</select>
+				</label>
+			</div>
+			<div class="global">
 				<label>Blend
 					<select id="blend">
 						<option value="add">Add</option>
@@ -36,13 +45,46 @@ document.getElementById("nebula-viewer").innerHTML = `
 </div>
 `;
 
-const DATA = "data/quick/";
-const FILTERS = [
-	{ id: "f502n", name: "F502N", line: "[O III] 500.7 nm", color: "#ff3a2a" },
-	{ id: "f547m", name: "F547M", line: "continuum ~547 nm", color: "#808080" },
-	{ id: "f631n", name: "F631N", line: "[O I] 630.0 nm", color: "#2f6bff" },
-	{ id: "f673n", name: "F673N", line: "[S II] 671.6 + 673.1 nm", color: "#2fe05a" },
-];
+const FILTERS = {
+	f469n: { line: "He II 468.6 nm", nm: 468.6 },
+	f487n: { line: "Hβ 486.1 nm", nm: 486.1 },
+	f502n: { line: "[O III] 500.7 nm", nm: 500.7 },
+	f547m: { line: "continuum ~547 nm", nm: 547, continuum: true },
+	f631n: { line: "[O I] 630.0 nm", nm: 630.0 },
+	f656n: { line: "Hα 656.3 nm", nm: 656.3 },
+	f658n: { line: "[N II] 658.3 nm", nm: 658.3 },
+	f673n: { line: "[S II] 671.6 + 673.1 nm", nm: 672.4 },
+};
+
+// Each target has a full crop in data/<id>/ and a zoom crop in data/<id>-zoom/.
+const TARGETS = {
+	quick: {
+		label: "Crab Nebula (M1), field 4",
+		filters: ["f502n", "f547m", "f631n", "f673n"],
+		colors: { f502n: "#ff3a2a", f547m: "#808080", f631n: "#2f6bff", f673n: "#2fe05a" },  // 2005 release
+	},
+	m16: { label: "Pillars of Creation (M16)", filters: ["f502n", "f547m", "f656n", "f673n"] },
+	m57: { label: "Ring Nebula (M57)", filters: ["f469n", "f487n", "f502n", "f547m", "f656n", "f658n", "f673n"] },
+};
+
+// Without a set palette, line filters run blue to red by wavelength. Continuum is grey.
+function defaultColors(target) {
+	const t = TARGETS[target];
+	if (t.colors) return t.colors;
+	const lines = t.filters.filter(id => !FILTERS[id].continuum).sort((a, b) => FILTERS[a].nm - FILTERS[b].nm);
+	const out = { f547m: "#808080" };
+	lines.forEach((id, i) => { out[id] = hslToHex(240 * (1 - i / Math.max(lines.length - 1, 1)), 1, 0.55); });
+	return out;
+}
+
+function hslToHex(h, s, l) {
+	const f = n => {
+		const k = (n + h / 30) % 12;
+		const c = l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+		return Math.round(c * 255).toString(16).padStart(2, "0");
+	};
+	return `#${f(0)}${f(8)}${f(4)}`;
+}
 
 // Params marked proc rerun the layer pipeline. The rest only recomposite.
 const PARAMS = [
@@ -63,6 +105,8 @@ const ctx = canvas.getContext("2d");
 const statusEl = document.getElementById("status");
 let W = 0, H = 0;
 const layers = [];
+let dataset = "quick";
+let solo = null;  // id of the soloed layer, or null
 
 // ---------- image processing ----------
 
@@ -147,7 +191,7 @@ function composite() {
 	const n = W * H, blend = document.getElementById("blend").value;
 	const acc = [new Float32Array(n), new Float32Array(n), new Float32Array(n)];
 	for (const L of layers) {
-		if (!L.visible) continue;
+		if (solo ? L.id !== solo : !L.visible) continue;
 		const c = hexToRgb(L.color).map(k => k * L.p.intensity);
 		const dx = L.p.dx | 0, dy = L.p.dy | 0;
 		for (let y = 0; y < H; y++) {
@@ -213,6 +257,7 @@ function buildControls(L) {
 	head.className = "head";
 	head.innerHTML = `
 		<label><input type="checkbox" id="${L.id}-on" checked> Show</label>
+		<button type="button" id="${L.id}-solo" class="solo" aria-pressed="false">Solo</button>
 		<label>Colour <input type="color" id="${L.id}-color" value="${L.color}"></label>
 		<label>Effect
 			<select id="${L.id}-mode">
@@ -249,6 +294,11 @@ function buildControls(L) {
 	showRows();
 
 	head.querySelector(`#${L.id}-on`).addEventListener("change", e => { L.visible = e.target.checked; schedule(); });
+	head.querySelector(`#${L.id}-solo`).addEventListener("click", () => {
+		solo = solo === L.id ? null : L.id;
+		for (const M of layers) document.getElementById(`${M.id}-solo`).setAttribute("aria-pressed", String(M.id === solo));
+		schedule();
+	});
 	L.colorInput = head.querySelector(`#${L.id}-color`);
 	L.colorInput.addEventListener("input", e => { L.color = e.target.value; swatch.style.background = L.color; schedule(); });
 	head.querySelector(`#${L.id}-mode`).addEventListener("change", e => {
@@ -257,16 +307,10 @@ function buildControls(L) {
 	document.getElementById("layers").append(fs);
 }
 
-function setColors(colors) {
-	layers.forEach((L, i) => { L.colorInput.value = colors[i]; L.colorInput.dispatchEvent(new Event("input")); });
-	schedule();
-}
-
 document.getElementById("blend").addEventListener("change", schedule);
 document.getElementById("fullscreen").addEventListener("click", () => {
 	canvas.requestFullscreen?.().catch(e => { statusEl.textContent = `Fullscreen was refused: ${e.message}`; });
 });
-document.getElementById("preset2005").addEventListener("click", () => setColors(FILTERS.map(f => f.color)));
 
 // ---------- share configuration ----------
 
@@ -276,7 +320,7 @@ const configMsg = document.getElementById("configMsg");
 function getConfig() {
 	return {
 		version: 1,
-		dataset: "quick",
+		dataset,
 		blend: document.getElementById("blend").value,
 		layers: Object.fromEntries(layers.map(L => [L.id, { visible: L.visible, color: L.color, mode: L.mode, ...L.p }])),
 	};
@@ -311,7 +355,6 @@ const CHRISTMAS = {
 		f673n: { visible: true, color: "#2fe05a", mode: "none", intensity: 1, black: 0.05, white: 1, gamma: 1, blur: 0, dx: 0, dy: 0, gain: 4, s1: 1, s2: 4 },
 	},
 };
-document.getElementById("presetChristmas").addEventListener("click", () => applyConfig(CHRISTMAS));
 
 // Purple: three flat purple-to-green layers, plus a faint DoG of [S II].
 const PURPLE = {
@@ -323,7 +366,20 @@ const PURPLE = {
 		f673n: { visible: true, color: "#4542ff", mode: "dog", intensity: 0.5, gamma: 1.1, black: 0.05, white: 1, dx: 0, dy: 0, blur: 0, gain: 20, s1: 1, s2: 4 },
 	},
 };
-document.getElementById("presetPurple").addEventListener("click", () => applyConfig(PURPLE));
+
+// Presets name their filters, so each one only fits its own target.
+const PRESET_2005 = { layers: Object.fromEntries(Object.entries(TARGETS.quick.colors).map(([id, color]) => [id, { color }])) };
+const PRESETS = { preset2005: PRESET_2005, presetPurple: PURPLE, presetChristmas: CHRISTMAS };
+for (const [id, cfg] of Object.entries(PRESETS)) {
+	document.getElementById(id).addEventListener("click", () => applyConfig(cfg));
+}
+function updatePresets() {
+	for (const id of Object.keys(PRESETS)) {
+		const b = document.getElementById(id);
+		b.disabled = !dataset.startsWith("quick");
+		b.title = b.disabled ? "Made for the Crab Nebula" : "";
+	}
+}
 
 document.getElementById("copyConfig").addEventListener("click", () => {
 	const text = JSON.stringify(getConfig(), null, 2);
@@ -339,12 +395,14 @@ document.getElementById("copyConfig").addEventListener("click", () => {
 
 document.getElementById("importConfig").addEventListener("click", () => {
 	if (!layers.length) { configMsg.textContent = "The filters are still loading. Try again in a moment."; return; }
-	try {
-		applyConfig(JSON.parse(configText.value));
-		configMsg.textContent = "Imported.";
-	} catch (e) {
+	let cfg;
+	try { cfg = JSON.parse(configText.value); } catch (e) {
 		configMsg.textContent = `Could not read that JSON: ${e.message}`;
+		return;
 	}
+	const known = cfg.dataset && TARGETS[cfg.dataset.replace(/-zoom$/, "")];
+	const ready = known && cfg.dataset !== dataset ? loadDataset(cfg.dataset) : Promise.resolve();
+	ready.then(() => { applyConfig(cfg); configMsg.textContent = "Imported."; });
 });
 
 // ---------- loading ----------
@@ -367,14 +425,41 @@ function loadGray(url) {
 	});
 }
 
-Promise.all(FILTERS.map(f => loadGray(DATA + f.id + ".png"))).then(imgs => {
-	W = imgs[0].w; H = imgs[0].h;
-	canvas.width = W; canvas.height = H;
-	FILTERS.forEach((f, i) => {
-		const p = Object.fromEntries(PARAMS.map(P => [P.key, P.value]));
-		const L = { ...f, src: imgs[i].g, p, mode: "none", visible: true, dirty: true, inputs: {}, out: null };
-		layers.push(L);
-		buildControls(L);
-	});
-	schedule();
-}).catch(e => { statusEl.textContent = e.message; });
+const targetSelect = document.getElementById("target");
+const cropSelect = document.getElementById("crop");
+for (const [id, t] of Object.entries(TARGETS)) targetSelect.add(new Option(t.label, id));
+
+let loadToken = 0;
+// Loads data/<set>/ and rebuilds the layers. A crop change on the same target keeps the settings.
+function loadDataset(set) {
+	const target = set.replace(/-zoom$/, "");
+	const keep = target === dataset.replace(/-zoom$/, "") && layers.length ? getConfig() : null;
+	const token = ++loadToken;
+	targetSelect.value = target;
+	cropSelect.value = set.endsWith("-zoom") ? "-zoom" : "";
+	statusEl.textContent = "Loading filters…";
+	const ids = TARGETS[target].filters, colors = defaultColors(target);
+	return Promise.all(ids.map(id => loadGray(`data/${set}/${id}.png`))).then(imgs => {
+		if (token !== loadToken) return;
+		dataset = set;
+		solo = null;
+		layers.length = 0;
+		document.getElementById("layers").replaceChildren();
+		W = imgs[0].w; H = imgs[0].h;
+		canvas.width = W; canvas.height = H;
+		ids.forEach((id, i) => {
+			const p = Object.fromEntries(PARAMS.map(P => [P.key, P.value]));
+			const L = { id, name: id.toUpperCase(), line: FILTERS[id].line, color: colors[id], src: imgs[i].g, p, mode: "none", visible: true, dirty: true, inputs: {}, out: null };
+			layers.push(L);
+			buildControls(L);
+		});
+		updatePresets();
+		if (keep) applyConfig(keep);
+		schedule();
+	}).catch(e => { if (token === loadToken) statusEl.textContent = e.message; });
+}
+
+const selectedSet = () => targetSelect.value + cropSelect.value;
+targetSelect.addEventListener("change", () => loadDataset(selectedSet()));
+cropSelect.addEventListener("change", () => loadDataset(selectedSet()));
+loadDataset("quick");
