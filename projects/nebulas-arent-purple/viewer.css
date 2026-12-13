@@ -1,0 +1,24 @@
+/* Nebula layer viewer. Image on the left, per-filter layer controls on the right. */
+:root { --bg: #fafafa; --fg: #1c1c1e; --muted: #6a6a70; --line: #d4d4d8; --panel: #ffffff; }
+#nebula-viewer { font: 14px/1.4 system-ui, sans-serif; color: var(--fg); text-align: left; }
+#nebula-viewer .wrap { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+@media (max-width: 900px) { #nebula-viewer .wrap { grid-template-columns: minmax(0, 1fr); } }
+#nebula-viewer .view { min-width: 0; position: sticky; top: 1rem; }
+#nebula-viewer canvas { display: block; max-width: 100%; height: auto; background: #000; }
+#nebula-viewer .status { color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 0.4rem; }
+#nebula-viewer .controls { display: flex; flex-direction: column; gap: 0.75rem; }
+#nebula-viewer fieldset { border: 1px solid var(--line); background: var(--panel); margin: 0; padding: 0.5rem 0.75rem 0.75rem; }
+#nebula-viewer legend { font-weight: 600; padding: 0 0.3rem; }
+#nebula-viewer .row { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) 2.5rem; gap: 0.5rem; align-items: center; }
+#nebula-viewer .row output { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+#nebula-viewer .row input[type=range] { width: 100%; }
+#nebula-viewer .head { display: flex; gap: 0.75rem; align-items: center; margin-bottom: 0.3rem; flex-wrap: wrap; }
+#nebula-viewer .sub { color: var(--muted); font-size: 0.85em; }
+#nebula-viewer .global { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; }
+#nebula-viewer details.layer { border: 1px solid var(--line); background: var(--panel); padding: 0.4rem 0.75rem; }
+#nebula-viewer details.layer summary { cursor: pointer; }
+#nebula-viewer details.layer[open] summary { margin-bottom: 0.4rem; }
+#nebula-viewer .swatch { display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.4rem; vertical-align: middle; border: 1px solid var(--line); }
+#nebula-viewer .params { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0.3rem 1rem; }
+#nebula-viewer .global + .global, #nebula-viewer #configMsg { margin-top: 0.5rem; }
+#nebula-viewer textarea { width: 100%; box-sizing: border-box; margin-top: 0.5rem; font: 12px/1.3 ui-monospace, Consolas, monospace; }
