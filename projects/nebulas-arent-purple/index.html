@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nebulae Aren't Purple</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+	/* Mockup styling only. Two parts: the image on the left, per-filter layer controls on the right. */
+	:root { --bg: #fafafa; --fg: #1c1c1e; --muted: #6a6a70; --line: #d4d4d8; --panel: #ffffff; }
+	@media (prefers-color-scheme: dark) {
+		:root:not([data-theme="light"]) { --bg: #141416; --fg: #e8e8ea; --muted: #9a9aa2; --line: #34343a; --panel: #1c1c20; color-scheme: dark; }
+	}
+	:root[data-theme="dark"] { --bg: #141416; --fg: #e8e8ea; --muted: #9a9aa2; --line: #34343a; --panel: #1c1c20; color-scheme: dark; }
+	body {
+		margin: 0; background: var(--bg); color: var(--fg);
+		font: 14px/1.4 system-ui, sans-serif;
+		padding-block: 1rem;
+		padding-left: max(16px, env(safe-area-inset-left, 0px));
+		padding-right: max(16px, env(safe-area-inset-right, 0px));
+	}
+	h1 { font-size: 1.3rem; margin: 0 0 0.25rem; }
+	p { margin: 0 0 1rem; color: var(--muted); max-width: 65ch; }
+	.wrap { display: grid; grid-template-columns: minmax(0, 1fr) 22rem; gap: 1rem; align-items: start; }
+	@media (max-width: 800px) { .wrap { grid-template-columns: minmax(0, 1fr); } }
+	.view { min-width: 0; position: sticky; top: 1rem; }
+	canvas { display: block; max-width: 100%; height: auto; background: #000; }
+	.status { color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 0.4rem; }
+	.controls { display: flex; flex-direction: column; gap: 0.75rem; }
+	fieldset { border: 1px solid var(--line); background: var(--panel); margin: 0; padding: 0.5rem 0.75rem 0.75rem; }
+	legend { font-weight: 600; padding: 0 0.3rem; }
+	.row { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) 3rem; gap: 0.5rem; align-items: center; }
+	.row output { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+	.row input[type=range] { width: 100%; }
+	.head { display: flex; gap: 0.75rem; align-items: center; margin-bottom: 0.3rem; flex-wrap: wrap; }
+	.sub { color: var(--muted); font-size: 0.85em; }
+	.global { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; }
+</style>
+</head>
+<body>
+<h1>Nebulae aren't purple</h1>
+<p>Crab Nebula (M1), Hubble WFPC2, 1999–2000. Four narrowband filters, each its own layer. Pick each layer's colour and processing.</p>
+
+<div class="wrap">
+	<div class="view">
+		<canvas id="out" width="1257" height="1462"></canvas>
+		<div class="status" id="status">Loading filters…</div>
+	</div>
+	<div class="controls">
+		<fieldset>
+			<legend>Composite</legend>
+			<div class="global">
+				<label>Blend
+					<select id="blend">
+						<option value="add">Add</option>
+						<option value="screen">Screen</option>
+						<option value="max">Lighten</option>
+					</select>
+				</label>
+				<button id="preset2005" type="button">2005 release colours</button>
+				<button id="presetPurple" type="button">Purple</button>
+			</div>
+		</fieldset>
+		<div id="layers" class="controls"></div>
+	</div>
+</div>
+
+<script>
+const DATA = "data/quick/";
+const FILTERS = [
+	{ id: "f502n", name: "F502N", line: "[O III] 502 nm", color: "#2f6bff" },
+	{ id: "f547m", name: "F547M", line: "continuum 547 nm", color: "#00c4c4" },
+	{ id: "f631n", name: "F631N", line: "[O I] 631 nm", color: "#2fe05a" },
+	{ id: "f673n", name: "F673N", line: "[S II] 673 nm", color: "#ff3a2a" },
+];
+
+// Params marked proc rerun the layer pipeline. The rest only recomposite.
+const PARAMS = [
+	{ key: "intensity", label: "Intensity", min: 0, max: 3, step: 0.05, value: 1 },
+	{ key: "black", label: "Black point", min: 0, max: 1, step: 0.01, value: 0.05, proc: true },
+	{ key: "white", label: "White point", min: 0, max: 1, step: 0.01, value: 1, proc: true },
+	{ key: "gamma", label: "Gamma", min: 0.2, max: 3, step: 0.05, value: 1, proc: true },
+	{ key: "blur", label: "Blur σ", min: 0, max: 20, step: 0.5, value: 0, proc: true },
+	{ key: "dx", label: "Offset x", min: -100, max: 100, step: 1, value: 0 },
+	{ key: "dy", label: "Offset y", min: -100, max: 100, step: 1, value: 0 },
+	{ key: "gain", label: "Effect gain", min: 0.5, max: 20, step: 0.5, value: 4, proc: true, modes: ["edges", "dog"] },
+	{ key: "s1", label: "DoG σ small", min: 0.5, max: 10, step: 0.5, value: 1, proc: true, modes: ["dog"] },
+	{ key: "s2", label: "DoG σ large", min: 1, max: 40, step: 0.5, value: 4, proc: true, modes: ["dog"] },
+];
+
+const canvas = document.getElementById("out");
+const ctx = canvas.getContext("2d");
+const statusEl = document.getElementById("status");
+let W = 0, H = 0;
+const layers = [];
+
+// ---------- image processing ----------
+
+// Three box blurs approximate a Gaussian. Each pass is O(n) whatever σ is.
+function boxesForGauss(sigma, n) {
+	let wl = Math.floor(Math.sqrt(12 * sigma * sigma / n + 1));
+	if (wl % 2 === 0) wl--;
+	const m = Math.round((12 * sigma * sigma - n * wl * wl - 4 * n * wl - 3 * n) / (-4 * wl - 4));
+	return Array.from({ length: n }, (_, i) => ((i < m ? wl : wl + 2) - 1) / 2);
+}
+
+function boxH(src, dst, r) {
+	const inv = 1 / (2 * r + 1), last = W - 1;
+	for (let y = 0; y < H; y++) {
+		const row = y * W;
+		let acc = 0;
+		for (let k = -r; k <= r; k++) acc += src[row + Math.min(Math.max(k, 0), last)];
+		for (let x = 0; x < W; x++) {
+			dst[row + x] = acc * inv;
+			acc += src[row + Math.min(x + r + 1, last)] - src[row + Math.max(x - r, 0)];
+		}
+	}
+}
+
+function boxV(src, dst, r) {
+	const inv = 1 / (2 * r + 1), last = H - 1;
+	for (let x = 0; x < W; x++) {
+		let acc = 0;
+		for (let k = -r; k <= r; k++) acc += src[Math.min(Math.max(k, 0), last) * W + x];
+		for (let y = 0; y < H; y++) {
+			dst[y * W + x] = acc * inv;
+			acc += src[Math.min(y + r + 1, last) * W + x] - src[Math.max(y - r, 0) * W + x];
+		}
+	}
+}
+
+function gauss(src, sigma) {
+	const a = Float32Array.from(src);
+	if (sigma <= 0) return a;
+	const tmp = new Float32Array(a.length);
+	for (const r of boxesForGauss(sigma, 3)) {
+		if (r < 1) continue;
+		boxH(a, tmp, r);
+		boxV(tmp, a, r);
+	}
+	return a;
+}
+
+function sobel(src) {
+	const out = new Float32Array(src.length);
+	for (let y = 1; y < H - 1; y++) {
+		for (let x = 1; x < W - 1; x++) {
+			const i = y * W + x;
+			const gx = -src[i - W - 1] - 2 * src[i - 1] - src[i + W - 1] + src[i - W + 1] + 2 * src[i + 1] + src[i + W + 1];
+			const gy = -src[i - W - 1] - 2 * src[i - W] - src[i - W + 1] + src[i + W - 1] + 2 * src[i + W] + src[i + W + 1];
+			out[i] = Math.hypot(gx, gy);
+		}
+	}
+	return out;
+}
+
+function processLayer(L) {
+	const p = L.p, n = W * H;
+	let v = new Float32Array(n);
+	const span = Math.max(p.white - p.black, 1e-3), g = 1 / p.gamma;
+	for (let i = 0; i < n; i++) {
+		const t = Math.min(Math.max((L.src[i] - p.black) / span, 0), 1);
+		v[i] = Math.pow(t, g);
+	}
+	if (p.blur > 0) v = gauss(v, p.blur);
+	if (L.mode === "edges") {
+		v = sobel(v);
+		for (let i = 0; i < n; i++) v[i] *= p.gain / 4;
+	} else if (L.mode === "dog") {
+		const a = gauss(v, p.s1), b = gauss(v, p.s2);
+		for (let i = 0; i < n; i++) v[i] = Math.max(a[i] - b[i], 0) * p.gain;
+	}
+	L.out = v;
+}
+
+function composite() {
+	const n = W * H, blend = document.getElementById("blend").value;
+	const acc = [new Float32Array(n), new Float32Array(n), new Float32Array(n)];
+	for (const L of layers) {
+		if (!L.visible) continue;
+		const c = hexToRgb(L.color).map(k => k * L.p.intensity);
+		const dx = L.p.dx | 0, dy = L.p.dy | 0;
+		for (let y = 0; y < H; y++) {
+			const sy = y - dy;
+			if (sy < 0 || sy >= H) continue;
+			for (let x = 0; x < W; x++) {
+				const sx = x - dx;
+				if (sx < 0 || sx >= W) continue;
+				const v = L.out[sy * W + sx], i = y * W + x;
+				for (let k = 0; k < 3; k++) {
+					const add = v * c[k];
+					if (blend === "add") acc[k][i] += add;
+					else if (blend === "max") acc[k][i] = Math.max(acc[k][i], add);
+					else acc[k][i] = 1 - (1 - Math.min(acc[k][i], 1)) * (1 - Math.min(add, 1));
+				}
+			}
+		}
+	}
+	const img = ctx.createImageData(W, H), d = img.data;
+	for (let i = 0; i < n; i++) {
+		d[4 * i] = acc[0][i] * 255;
+		d[4 * i + 1] = acc[1][i] * 255;
+		d[4 * i + 2] = acc[2][i] * 255;
+		d[4 * i + 3] = 255;
+	}
+	ctx.putImageData(img, 0, 0);
+}
+
+function hexToRgb(h) {
+	const n = parseInt(h.slice(1), 16);
+	return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}
+
+// ---------- render scheduling ----------
+
+let queued = false;
+function schedule() {
+	if (queued) return;
+	queued = true;
+	requestAnimationFrame(() => {
+		queued = false;
+		const t0 = performance.now();
+		const redone = layers.filter(L => L.dirty);
+		for (const L of redone) { processLayer(L); L.dirty = false; }
+		const t1 = performance.now();
+		composite();
+		const t2 = performance.now();
+		statusEl.textContent = `${W}×${H} px · processed ${redone.length} layer(s) in ${(t1 - t0).toFixed(0)} ms · composite ${(t2 - t1).toFixed(0)} ms`;
+	});
+}
+
+// ---------- controls ----------
+
+function buildControls(L) {
+	const fs = document.createElement("fieldset");
+	fs.innerHTML = `<legend>${L.name} <span class="sub">${L.line}</span></legend>`;
+
+	const head = document.createElement("div");
+	head.className = "head";
+	head.innerHTML = `
+		<label><input type="checkbox" id="${L.id}-on" checked> Show</label>
+		<label>Colour <input type="color" id="${L.id}-color" value="${L.color}"></label>
+		<label>Effect
+			<select id="${L.id}-mode">
+				<option value="none">None</option>
+				<option value="edges">Edges (Sobel)</option>
+				<option value="dog">Difference of Gaussians</option>
+			</select>
+		</label>`;
+	fs.append(head);
+
+	const rows = [];
+	for (const P of PARAMS) {
+		const row = document.createElement("label");
+		row.className = "row";
+		row.innerHTML = `<span>${P.label}</span>
+			<input type="range" id="${L.id}-${P.key}" min="${P.min}" max="${P.max}" step="${P.step}" value="${L.p[P.key]}">
+			<output>${L.p[P.key]}</output>`;
+		const input = row.querySelector("input"), out = row.querySelector("output");
+		input.addEventListener("input", () => {
+			L.p[P.key] = +input.value;
+			out.textContent = input.value;
+			if (P.proc) L.dirty = true;
+			schedule();
+		});
+		L.inputs[P.key] = input;
+		rows.push([P, row]);
+		fs.append(row);
+	}
+
+	const showRows = () => { for (const [P, row] of rows) row.hidden = !!P.modes && !P.modes.includes(L.mode); };
+	showRows();
+
+	head.querySelector(`#${L.id}-on`).addEventListener("change", e => { L.visible = e.target.checked; schedule(); });
+	L.colorInput = head.querySelector(`#${L.id}-color`);
+	L.colorInput.addEventListener("input", e => { L.color = e.target.value; schedule(); });
+	head.querySelector(`#${L.id}-mode`).addEventListener("change", e => {
+		L.mode = e.target.value; L.dirty = true; showRows(); schedule();
+	});
+	document.getElementById("layers").append(fs);
+}
+
+function setColors(colors) {
+	layers.forEach((L, i) => { L.color = colors[i]; L.colorInput.value = colors[i]; });
+	schedule();
+}
+
+document.getElementById("blend").addEventListener("change", schedule);
+document.getElementById("preset2005").addEventListener("click", () => setColors(FILTERS.map(f => f.color)));
+document.getElementById("presetPurple").addEventListener("click", () => setColors(["#8a2be2", "#4b0082", "#c03cff", "#ff40c0"]));
+
+// ---------- loading ----------
+
+function loadGray(url) {
+	return new Promise((resolve, reject) => {
+		const img = new Image();
+		img.onload = () => {
+			const c = document.createElement("canvas");
+			c.width = img.naturalWidth; c.height = img.naturalHeight;
+			const cx = c.getContext("2d");
+			cx.drawImage(img, 0, 0);
+			const d = cx.getImageData(0, 0, c.width, c.height).data;
+			const g = new Float32Array(c.width * c.height);
+			for (let i = 0; i < g.length; i++) g[i] = d[4 * i] / 255;
+			resolve({ w: c.width, h: c.height, g });
+		};
+		img.onerror = () => reject(new Error(`Could not load ${url}`));
+		img.src = url;
+	});
+}
+
+Promise.all(FILTERS.map(f => loadGray(DATA + f.id + ".png"))).then(imgs => {
+	W = imgs[0].w; H = imgs[0].h;
+	canvas.width = W; canvas.height = H;
+	FILTERS.forEach((f, i) => {
+		const p = Object.fromEntries(PARAMS.map(P => [P.key, P.value]));
+		const L = { ...f, src: imgs[i].g, p, mode: "none", visible: true, dirty: true, inputs: {}, out: null };
+		layers.push(L);
+		buildControls(L);
+	});
+	schedule();
+}).catch(e => { statusEl.textContent = e.message; });
+</script>
+</body>
+</html>

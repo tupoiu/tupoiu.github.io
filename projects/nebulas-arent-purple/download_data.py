@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["astroquery", "astropy", "numpy", "typer"]
+# dependencies = ["astroquery", "astropy", "numpy", "pillow", "typer"]
 # ///
 """Download Hubble Crab Nebula (M1) data and trim it for the browser.
 
@@ -9,6 +9,7 @@ Run one part at a time:
   uv run download_data.py download quick
   uv run download_data.py trim quick
   uv run download_data.py finished
+  uv run download_data.py export quick     # PNGs for the web page
 
 Sets (download and trim):
   quick       One WFPC2 pointing (1999-2000), 4 filters. About 1 GB raw.
@@ -190,6 +191,29 @@ def finished_cmd(out: Path = OUT):
             req = urllib.request.Request(url, headers={"User-Agent": "nebula-data-download/0.1"})
             with urllib.request.urlopen(req) as r:
                 path.write_bytes(r.read())
+
+
+@app.command("export")
+def export_cmd(dataset: DataSet, out: Path = OUT, soft: float = 0.05):
+    """Write OUT/trimmed/<set>/*.fits as 8-bit PNGs into data/<set>/ for the page.
+
+    Each filter gets its own asinh stretch between its 0.5 and 99.9 percentiles.
+    The page does the rest of the tone work.
+    """
+    from PIL import Image
+
+    dest = Path(__file__).with_name("data") / dataset.value
+    dest.mkdir(parents=True, exist_ok=True)
+    for path in sorted((out / "trimmed" / dataset.value).glob("*_trim.fits")):
+        data = fits.getdata(path)
+        filt = next(f for f in FILTERS if f.lower() in path.name)
+        lo, hi = np.nanpercentile(data, [0.5, 99.9])
+        x = np.clip((np.nan_to_num(data, nan=lo) - lo) / (hi - lo), 0, 1)
+        x = np.arcsinh(x / soft) / np.arcsinh(1 / soft)
+        # FITS rows run bottom-up; PNG rows run top-down.
+        img = Image.fromarray((x[::-1] * 255).round().astype(np.uint8), "L")
+        img.save(dest / f"{filt.lower()}.png", optimize=True)
+        print(f"  {filt}: {img.width}x{img.height} -> {dest / f'{filt.lower()}.png'}")
 
 
 if __name__ == "__main__":
