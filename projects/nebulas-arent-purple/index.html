@@ -255,6 +255,7 @@ function schedule() {
 function buildControls(L) {
 	const fs = document.createElement("details");
 	fs.className = "layer";
+	fs.open = true;
 	fs.innerHTML = `<summary><span class="swatch"></span><b>${L.name}</b> <span class="sub">${L.line}</span></summary>`;
 	const swatch = fs.querySelector(".swatch");
 	swatch.style.background = L.color;
