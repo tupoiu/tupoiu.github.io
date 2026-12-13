@@ -8,8 +8,8 @@ document.getElementById("nebula-viewer").innerHTML = `
 <div id="editor">
 <div class="wrap">
 	<div class="view">
-		<canvas id="out" width="1257" height="1462"></canvas>
-		<div class="status"><button id="fullscreen" type="button">Fullscreen</button> <span id="status">Loading filters…</span></div>
+		<div class="frame" id="frame"><canvas id="out" width="1257" height="1462"></canvas></div>
+		<div class="status"><button id="fullscreen" type="button">Fullscreen</button> <button id="cropped" type="button" class="toggle" aria-pressed="false">Cropped</button> <span id="status">Loading filters…</span></div>
 	</div>
 	<div class="controls">
 		<fieldset>
@@ -349,8 +349,14 @@ function buildControls(L) {
 }
 
 document.getElementById("blend").addEventListener("change", schedule);
+// Cropped: a 1.5× view of the image centre. Display only; the render and saves are unchanged.
+document.getElementById("cropped").addEventListener("click", e => {
+	const on = e.target.getAttribute("aria-pressed") !== "true";
+	e.target.setAttribute("aria-pressed", String(on));
+	document.getElementById("frame").classList.toggle("cropped", on);
+});
 document.getElementById("fullscreen").addEventListener("click", () => {
-	canvas.requestFullscreen?.().catch(e => { statusEl.textContent = `Fullscreen was refused: ${e.message}`; });
+	document.getElementById("frame").requestFullscreen?.().catch(e => { statusEl.textContent = `Fullscreen was refused: ${e.message}`; });
 });
 
 // ---------- share configuration ----------

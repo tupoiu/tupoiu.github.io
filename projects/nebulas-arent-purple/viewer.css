@@ -22,8 +22,11 @@
 #nebula-viewer .params { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0.3rem 1rem; }
 #nebula-viewer .global + .global, #nebula-viewer #configMsg { margin-top: 0.5rem; }
 #nebula-viewer textarea { width: 100%; box-sizing: border-box; margin-top: 0.5rem; font: 12px/1.3 ui-monospace, Consolas, monospace; }
-#nebula-viewer canvas:fullscreen { width: 100%; height: 100%; max-width: none; object-fit: contain; }
-#nebula-viewer button.solo[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+#nebula-viewer .frame { overflow: hidden; background: #000; }
+#nebula-viewer .frame.cropped canvas { transform: scale(1.5); }
+#nebula-viewer .frame:fullscreen { display: grid; place-items: center; }
+#nebula-viewer .frame:fullscreen canvas { width: 100%; height: 100%; max-width: none; object-fit: contain; }
+#nebula-viewer button.solo[aria-pressed="true"], #nebula-viewer button.toggle[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
 #nebula-viewer input.hex { width: 5.5rem; margin-left: 0.25rem; font: 12px ui-monospace, Consolas, monospace; }
 #nebula-viewer .tabs { display: flex; gap: 0.25rem; margin-bottom: 0.75rem; border-bottom: 1px solid var(--line); }
 #nebula-viewer .tabs button { border: 1px solid var(--line); border-bottom: none; background: transparent; color: var(--fg); padding: 0.35rem 0.9rem; cursor: pointer; font: inherit; }
