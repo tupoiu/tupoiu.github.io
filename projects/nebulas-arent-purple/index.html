@@ -342,15 +342,14 @@ function applyConfig(cfg) {
 	}
 }
 
-// Christmas: red DoG of the continuum, green Sobel edges of [O I]. Other filters hidden.
-const DEFAULTS = Object.fromEntries(PARAMS.map(P => [P.key, P.value]));
+// Christmas: red DoG of the continuum, green Sobel edges of [O I], over the other two lines.
 const CHRISTMAS = {
 	blend: "add",
 	layers: {
-		f502n: { visible: false },
-		f547m: { ...DEFAULTS, visible: true, color: "#ff2020", mode: "dog", gain: 8, s1: 2, s2: 13 },
-		f631n: { ...DEFAULTS, visible: true, color: "#20d040", mode: "edges", blur: 1 },
-		f673n: { visible: false },
+		f502n: { visible: true, color: "#29ffd4", mode: "none", intensity: 0.45, black: 0.05, white: 1, gamma: 1, blur: 0, dx: 0, dy: 0, gain: 4, s1: 1, s2: 4 },
+		f547m: { visible: true, color: "#ff2020", mode: "dog", intensity: 0.9, black: 0.05, white: 1, gamma: 1, blur: 0, dx: 0, dy: 0, gain: 8, s1: 2, s2: 13 },
+		f631n: { visible: true, color: "#20d040", mode: "edges", intensity: 1, black: 0.22, white: 0.66, gamma: 1, blur: 1, dx: 0, dy: 0, gain: 4, s1: 1, s2: 4 },
+		f673n: { visible: true, color: "#2fe05a", mode: "none", intensity: 1, black: 0.05, white: 1, gamma: 1, blur: 0, dx: 0, dy: 0, gain: 4, s1: 1, s2: 4 },
 	},
 };
 document.getElementById("presetChristmas").addEventListener("click", () => applyConfig(CHRISTMAS));
