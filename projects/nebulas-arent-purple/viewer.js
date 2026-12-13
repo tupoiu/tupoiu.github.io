@@ -22,6 +22,7 @@ document.getElementById("nebula-viewer").innerHTML = `
 				<label>Blend
 					<select id="blend">
 						<option value="add">Add</option>
+						<option value="normal">Normal (alpha over)</option>
 						<option value="screen">Screen</option>
 						<option value="max">Lighten</option>
 					</select>
@@ -89,12 +90,13 @@ function hslToHex(h, s, l) {
 // Params marked proc rerun the layer pipeline. The rest only recomposite.
 const PARAMS = [
 	{ key: "intensity", label: "Intensity", min: 0, max: 3, step: 0.05, value: 1 },
-	{ key: "gamma", label: "Gamma", min: 0.2, max: 3, step: 0.05, value: 1, proc: true },
+	{ key: "alpha", label: "Alpha", min: 0, max: 1, step: 0.01, value: 1 },
 	{ key: "black", label: "Black point", min: 0, max: 1, step: 0.01, value: 0.05, proc: true },
 	{ key: "white", label: "White point", min: 0, max: 1, step: 0.01, value: 1, proc: true },
+	{ key: "gamma", label: "Gamma", min: 0.2, max: 3, step: 0.05, value: 1, proc: true },
+	{ key: "blur", label: "Blur σ", min: 0, max: 20, step: 0.5, value: 0, proc: true },
 	{ key: "dx", label: "Offset x", min: -100, max: 100, step: 1, value: 0 },
 	{ key: "dy", label: "Offset y", min: -100, max: 100, step: 1, value: 0 },
-	{ key: "blur", label: "Blur σ", min: 0, max: 20, step: 0.5, value: 0, proc: true },
 	{ key: "gain", label: "Effect gain", min: 0.5, max: 20, step: 0.5, value: 4, proc: true, modes: ["edges", "dog"] },
 	{ key: "s1", label: "DoG σ small", min: 0.5, max: 10, step: 0.5, value: 1, proc: true, modes: ["dog"] },
 	{ key: "s2", label: "DoG σ large", min: 1, max: 40, step: 0.5, value: 4, proc: true, modes: ["dog"] },
@@ -192,7 +194,10 @@ function composite() {
 	const acc = [new Float32Array(n), new Float32Array(n), new Float32Array(n)];
 	for (const L of layers) {
 		if (solo ? L.id !== solo : !L.visible) continue;
-		const c = hexToRgb(L.color).map(k => k * L.p.intensity);
+		// Value 0 maps to the start colour, 1 to the end colour.
+		const s0 = hexToRgb(L.start).map(k => k * L.p.intensity);
+		const e0 = hexToRgb(L.color).map(k => k * L.p.intensity);
+		const a = L.p.alpha;
 		const dx = L.p.dx | 0, dy = L.p.dy | 0;
 		for (let y = 0; y < H; y++) {
 			const sy = y - dy;
@@ -202,10 +207,11 @@ function composite() {
 				if (sx < 0 || sx >= W) continue;
 				const v = L.out[sy * W + sx], i = y * W + x;
 				for (let k = 0; k < 3; k++) {
-					const add = v * c[k];
-					if (blend === "add") acc[k][i] += add;
-					else if (blend === "max") acc[k][i] = Math.max(acc[k][i], add);
-					else acc[k][i] = 1 - (1 - Math.min(acc[k][i], 1)) * (1 - Math.min(add, 1));
+					const col = s0[k] + (e0[k] - s0[k]) * v;
+					if (blend === "add") acc[k][i] += col * a;
+					else if (blend === "max") acc[k][i] = Math.max(acc[k][i], col * a);
+					else if (blend === "normal") acc[k][i] = acc[k][i] * (1 - a) + col * a;
+					else acc[k][i] = 1 - (1 - Math.min(acc[k][i], 1)) * (1 - Math.min(col * a, 1));
 				}
 			}
 		}
@@ -218,6 +224,15 @@ function composite() {
 		d[4 * i + 3] = 255;
 	}
 	ctx.putImageData(img, 0, 0);
+}
+
+// Accepts "#rrggbb", "rrggbb", "r,g,b" or "rgb(r, g, b)" with 0-255 channels.
+function parseColor(text) {
+	const t = text.trim();
+	if (/^#?[0-9a-f]{6}$/i.test(t)) return "#" + t.replace("#", "").toLowerCase();
+	const m = t.match(/^(?:rgb\(\s*)?(\d{1,3})\s*[, ]\s*(\d{1,3})\s*[, ]\s*(\d{1,3})\s*\)?$/i);
+	if (!m || m.slice(1).some(n => +n > 255)) return null;
+	return "#" + m.slice(1).map(n => (+n).toString(16).padStart(2, "0")).join("");
 }
 
 function hexToRgb(h) {
@@ -251,14 +266,16 @@ function buildControls(L) {
 	fs.open = true;
 	fs.innerHTML = `<summary><span class="swatch"></span><b>${L.name}</b> <span class="sub">${L.line}</span></summary>`;
 	const swatch = fs.querySelector(".swatch");
-	swatch.style.background = L.color;
+	const paintSwatch = () => { swatch.style.background = `linear-gradient(90deg, ${L.start}, ${L.color})`; };
+	paintSwatch();
 
 	const head = document.createElement("div");
 	head.className = "head";
 	head.innerHTML = `
 		<label><input type="checkbox" id="${L.id}-on" checked> Show</label>
 		<button type="button" id="${L.id}-solo" class="solo" aria-pressed="false">Solo</button>
-		<label>Colour <input type="color" id="${L.id}-color" value="${L.color}"></label>
+		<label>Start <input type="color" id="${L.id}-start" value="${L.start}"><input type="text" class="hex" id="${L.id}-start-text" value="${L.start}" aria-label="Start colour, hex or R,G,B"></label>
+		<label>End <input type="color" id="${L.id}-color" value="${L.color}"><input type="text" class="hex" id="${L.id}-color-text" value="${L.color}" aria-label="End colour, hex or R,G,B"></label>
 		<label>Effect
 			<select id="${L.id}-mode">
 				<option value="none">None</option>
@@ -299,8 +316,16 @@ function buildControls(L) {
 		for (const M of layers) document.getElementById(`${M.id}-solo`).setAttribute("aria-pressed", String(M.id === solo));
 		schedule();
 	});
-	L.colorInput = head.querySelector(`#${L.id}-color`);
-	L.colorInput.addEventListener("input", e => { L.color = e.target.value; swatch.style.background = L.color; schedule(); });
+	for (const key of ["start", "color"]) {
+		const picker = head.querySelector(`#${L.id}-${key}`), text = head.querySelector(`#${L.id}-${key}-text`);
+		picker.addEventListener("input", () => { L[key] = picker.value; text.value = picker.value; paintSwatch(); schedule(); });
+		text.addEventListener("change", () => {
+			const hex = parseColor(text.value);
+			if (!hex) { text.value = L[key]; return; }
+			picker.value = hex;
+			picker.dispatchEvent(new Event("input"));
+		});
+	}
 	head.querySelector(`#${L.id}-mode`).addEventListener("change", e => {
 		L.mode = e.target.value; L.dirty = true; showRows(); schedule();
 	});
@@ -322,7 +347,7 @@ function getConfig() {
 		version: 1,
 		dataset,
 		blend: document.getElementById("blend").value,
-		layers: Object.fromEntries(layers.map(L => [L.id, { visible: L.visible, color: L.color, mode: L.mode, ...L.p }])),
+		layers: Object.fromEntries(layers.map(L => [L.id, { visible: L.visible, start: L.start, color: L.color, mode: L.mode, ...L.p }])),
 	};
 }
 
@@ -339,6 +364,7 @@ function applyConfig(cfg) {
 		const c = cfg.layers?.[L.id];
 		if (!c) continue;
 		setControl(document.getElementById(`${L.id}-on`), c.visible, "change");
+		setControl(document.getElementById(`${L.id}-start`), c.start, "input");
 		setControl(document.getElementById(`${L.id}-color`), c.color, "input");
 		setControl(document.getElementById(`${L.id}-mode`), c.mode, "change");
 		for (const P of PARAMS) setControl(L.inputs[P.key], c[P.key], "input");
@@ -449,7 +475,7 @@ function loadDataset(set) {
 		canvas.width = W; canvas.height = H;
 		ids.forEach((id, i) => {
 			const p = Object.fromEntries(PARAMS.map(P => [P.key, P.value]));
-			const L = { id, name: id.toUpperCase(), line: FILTERS[id].line, color: colors[id], src: imgs[i].g, p, mode: "none", visible: true, dirty: true, inputs: {}, out: null };
+			const L = { id, name: id.toUpperCase(), line: FILTERS[id].line, start: "#000000", color: colors[id], src: imgs[i].g, p, mode: "none", visible: true, dirty: true, inputs: {}, out: null };
 			layers.push(L);
 			buildControls(L);
 		});

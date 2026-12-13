@@ -18,9 +18,10 @@
 #nebula-viewer details.layer { border: 1px solid var(--line); background: var(--panel); padding: 0.4rem 0.75rem; }
 #nebula-viewer details.layer summary { cursor: pointer; }
 #nebula-viewer details.layer[open] summary { margin-bottom: 0.4rem; }
-#nebula-viewer .swatch { display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.4rem; vertical-align: middle; border: 1px solid var(--line); }
+#nebula-viewer .swatch { display: inline-block; width: 1.6em; height: 0.8em; margin-right: 0.4rem; vertical-align: middle; border: 1px solid var(--line); }
 #nebula-viewer .params { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0.3rem 1rem; }
 #nebula-viewer .global + .global, #nebula-viewer #configMsg { margin-top: 0.5rem; }
 #nebula-viewer textarea { width: 100%; box-sizing: border-box; margin-top: 0.5rem; font: 12px/1.3 ui-monospace, Consolas, monospace; }
 #nebula-viewer canvas:fullscreen { width: 100%; height: 100%; max-width: none; object-fit: contain; }
 #nebula-viewer button.solo[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+#nebula-viewer input.hex { width: 5.5rem; margin-left: 0.25rem; font: 12px ui-monospace, Consolas, monospace; }
