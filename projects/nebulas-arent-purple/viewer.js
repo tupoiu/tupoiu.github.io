@@ -62,14 +62,38 @@ document.getElementById("nebula-viewer").innerHTML = `
 `;
 
 const FILTERS = {
-	f469n: { line: "He II 468.6 nm", nm: 468.6 },
-	f487n: { line: "Hβ 486.1 nm", nm: 486.1 },
-	f502n: { line: "[O III] 500.7 nm", nm: 500.7 },
-	f547m: { line: "continuum ~547 nm", nm: 547, continuum: true },
-	f631n: { line: "[O I] 630.0 nm", nm: 630.0 },
-	f656n: { line: "Hα 656.3 nm", nm: 656.3 },
-	f658n: { line: "[N II] 658.3 nm", nm: 658.3 },
-	f673n: { line: "[S II] 671.6 + 673.1 nm", nm: 672.4 },
+	f469n: {
+		line: "He II 468.6 nm", nm: 468.6,
+		about: "Ionised helium. It needs very energetic ultraviolet light, so it only shows the hottest gas: close to the Ring's central star.",
+	},
+	f487n: {
+		line: "Hβ 486.1 nm", nm: 486.1,
+		about: "Hydrogen β. The weaker partner of Hα, from the same ionised hydrogen. Its ratio to Hα shows how much dust reddens the light.",
+	},
+	f502n: {
+		line: "[O III] 500.7 nm", nm: 500.7,
+		about: "Doubly ionised oxygen: oxygen that has lost two electrons. It needs hard ultraviolet light, so it marks gas lit strongly by the energy source: the pulsar's synchrotron nebula in the Crab, the hot central star in the Ring, young stars beside M16.",
+	},
+	f547m: {
+		line: "continuum ~547 nm", nm: 547, continuum: true,
+		about: "A wider band that misses the bright emission lines, so it shows continuum light. In the Crab that is synchrotron glow from fast electrons spiralling in the pulsar's magnetic field. Elsewhere it is mostly stars.",
+	},
+	f631n: {
+		line: "[O I] 630.0 nm", nm: 630.0,
+		about: "Neutral oxygen. It comes from dense, shielded gas where little ionising light gets in: the cores of the Crab's filaments.",
+	},
+	f656n: {
+		line: "Hα 656.3 nm", nm: 656.3,
+		about: "Hydrogen α: ionised hydrogen recombining. Usually the brightest line, and it traces the bulk of the ionised gas. Some [N II] light leaks into this filter.",
+	},
+	f658n: {
+		line: "[N II] 658.3 nm", nm: 658.3,
+		about: "Singly ionised nitrogen. It traces low-ionisation gas towards the outer edges of ionised regions. Some Hα light leaks into this filter.",
+	},
+	f673n: {
+		line: "[S II] 671.6 + 673.1 nm", nm: 672.4,
+		about: "Singly ionised sulphur. It traces partly ionised gas at the edges of ionised regions: the layer between the [O III] skin and the [O I] core of each Crab filament, and the lit surfaces of M16's pillars.",
+	},
 };
 
 // Each target has a full crop in data/<id>/ and a zoom crop in data/<id>-zoom/.
@@ -299,7 +323,10 @@ function buildControls(L) {
 				<option value="dog">Difference of Gaussians</option>
 			</select>
 		</label>`;
-	fs.append(head);
+	const about = document.createElement("p");
+	about.className = "sub about";
+	about.textContent = L.about;
+	fs.append(about, head);
 
 	const rows = [];
 	const grid = document.createElement("div");
@@ -598,7 +625,7 @@ function loadDataset(set, fresh = false) {
 		canvas.width = W; canvas.height = H;
 		ids.forEach((id, i) => {
 			const p = Object.fromEntries(PARAMS.map(P => [P.key, P.value]));
-			const L = { id, name: id.toUpperCase(), line: FILTERS[id].line, start: "#000000", color: colors[id], src: imgs[i].g, p, mode: "none", visible: true, dirty: true, inputs: {}, out: null };
+			const L = { id, name: id.toUpperCase(), line: FILTERS[id].line, about: FILTERS[id].about, start: "#000000", color: colors[id], src: imgs[i].g, p, mode: "none", visible: true, dirty: true, inputs: {}, out: null };
 			layers.push(L);
 			buildControls(L);
 		});

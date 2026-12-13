@@ -35,3 +35,4 @@
 #nebula-viewer .card { margin: 0; border: 1px solid var(--line); background: var(--panel); padding: 0.5rem; display: flex; flex-direction: column; gap: 0.4rem; }
 #nebula-viewer .thumb { aspect-ratio: 1; background: #000; color: #999; display: grid; place-items: center; text-align: center; padding: 0.5rem; box-sizing: border-box; }
 #nebula-viewer .thumb img { width: 100%; height: 100%; object-fit: contain; }
+#nebula-viewer p.about { margin: 0 0 0.5rem; max-width: 65ch; }
