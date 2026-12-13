@@ -29,14 +29,23 @@
 </head>
 <body>
 <main>
-	<article>
-		<h2>Nebulae aren't purple</h2>
-		<p>The Crab Nebula (M1) as Hubble's WFPC2 camera saw it in 1999–2000. Each of its four filters records one narrow slice of light, in greyscale. The colours in a press image are a choice. Here you make that choice: each filter is its own layer, with its own colour and processing.</p>
-		<p>Three filters each isolate one emission line. Together they show the layers of each filament. The pulsar's wind nebula lights the filaments from inside. The side facing it is most ionised ([O III]). Deeper in is partly ionised gas ([S II]). The shielded core is neutral ([O I]). The filaments are mostly hydrogen, but these lines show the structure best. The fourth filter shows the continuum glow between the filaments.</p>
-		<p>The default colours follow the <a href="https://esahubble.org/news/heic0515/">2005 ESA/Hubble release</a>.</p>
-	</article>
+	<article id="intro" aria-live="polite"></article>
 	<div id="nebula-viewer"></div>
 </main>
 <script src="viewer.js"></script>
+<!-- The site copy of marked; the CDN copy is for hosts without ../../libs. -->
+<script src="../../libs/marked.js"></script>
+<script>
+	(window.marked ? Promise.resolve() : new Promise((resolve, reject) => {
+		const s = document.createElement("script");
+		s.src = "https://cdnjs.cloudflare.com/ajax/libs/marked/15.0.12/marked.min.js";
+		s.onload = resolve; s.onerror = reject;
+		document.head.append(s);
+	}))
+		.then(() => fetch("intro.md"))
+		.then(r => { if (!r.ok) throw new Error(); return r.text(); })
+		.then(md => { document.getElementById("intro").innerHTML = marked.parse(md); })
+		.catch(() => { document.getElementById("intro").textContent = "The introduction could not be loaded."; });
+</script>
 </body>
 </html>
