@@ -1,5 +1,5 @@
 // Nebula layer viewer. Renders into #nebula-viewer.
-// Used by index.html (standalone page) and viewer.html (viewer only).
+// Used by index.html.
 document.getElementById("nebula-viewer").innerHTML = `
 <div class="tabs" role="tablist">
 	<button type="button" role="tab" id="tab-editor" aria-selected="true">Editor</button>
