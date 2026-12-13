@@ -25,3 +25,10 @@
 #nebula-viewer canvas:fullscreen { width: 100%; height: 100%; max-width: none; object-fit: contain; }
 #nebula-viewer button.solo[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
 #nebula-viewer input.hex { width: 5.5rem; margin-left: 0.25rem; font: 12px ui-monospace, Consolas, monospace; }
+#nebula-viewer .tabs { display: flex; gap: 0.25rem; margin-bottom: 0.75rem; border-bottom: 1px solid var(--line); }
+#nebula-viewer .tabs button { border: 1px solid var(--line); border-bottom: none; background: transparent; color: var(--fg); padding: 0.35rem 0.9rem; cursor: pointer; font: inherit; }
+#nebula-viewer .tabs button[aria-selected="true"] { background: var(--panel); font-weight: 600; }
+#nebula-viewer .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 1rem; }
+#nebula-viewer .card { margin: 0; border: 1px solid var(--line); background: var(--panel); padding: 0.5rem; display: flex; flex-direction: column; gap: 0.4rem; }
+#nebula-viewer .thumb { aspect-ratio: 1; background: #000; color: #999; display: grid; place-items: center; text-align: center; padding: 0.5rem; box-sizing: border-box; }
+#nebula-viewer .thumb img { width: 100%; height: 100%; object-fit: contain; }

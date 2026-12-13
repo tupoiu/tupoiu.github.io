@@ -1,6 +1,11 @@
 // Nebula layer viewer. Renders into #nebula-viewer.
 // Used by index.html (standalone page) and viewer.html (viewer only).
 document.getElementById("nebula-viewer").innerHTML = `
+<div class="tabs" role="tablist">
+	<button type="button" role="tab" id="tab-editor" aria-selected="true">Editor</button>
+	<button type="button" role="tab" id="tab-gallery" aria-selected="false">Gallery</button>
+</div>
+<div id="editor">
 <div class="wrap">
 	<div class="view">
 		<canvas id="out" width="1257" height="1462"></canvas>
@@ -35,6 +40,10 @@ document.getElementById("nebula-viewer").innerHTML = `
 				<button id="presetChristmas" type="button">Christmas</button>
 			</div>
 			<div class="global">
+				<input type="text" id="saveName" placeholder="Name" aria-label="Name for the gallery">
+				<button id="saveGallery" type="button">Save to gallery</button>
+			</div>
+			<div class="global">
 				<button id="copyConfig" type="button">Copy configuration as JSON</button>
 				<button id="importConfig" type="button">Import JSON</button>
 			</div>
@@ -43,6 +52,11 @@ document.getElementById("nebula-viewer").innerHTML = `
 		</fieldset>
 		<div id="layers" class="controls"></div>
 	</div>
+</div>
+</div>
+<div id="gallery" hidden>
+	<p class="sub">Presets and the images you saved. Open one to keep editing it. Saved images live in this browser only.</p>
+	<div class="cards" id="cards"></div>
 </div>
 `;
 
@@ -254,6 +268,7 @@ function schedule() {
 		const t1 = performance.now();
 		composite();
 		const t2 = performance.now();
+		if (thumbFor) { thumbs[thumbFor] = captureThumb(); thumbFor = null; }
 		statusEl.textContent = `${W}×${H} px · processed ${redone.length} layer(s) in ${(t1 - t0).toFixed(0)} ms · composite ${(t2 - t1).toFixed(0)} ms`;
 	});
 }
@@ -407,6 +422,97 @@ function updatePresets() {
 	}
 }
 
+// ---------- gallery ----------
+
+const PRESET_NAMES = { preset2005: "2005 release colours", presetPurple: "Purple", presetChristmas: "Christmas" };
+const GALLERY_KEY = "nebula-gallery";
+const thumbs = {};  // gallery key -> data URL, made after the item's first render
+let thumbFor = null;
+
+function captureThumb() {
+	const scale = 256 / Math.max(W, H), t = document.createElement("canvas");
+	t.width = Math.round(W * scale); t.height = Math.round(H * scale);
+	t.getContext("2d").drawImage(canvas, 0, 0, t.width, t.height);
+	return t.toDataURL("image/jpeg", 0.8);
+}
+
+function loadSaved() {
+	try { return JSON.parse(localStorage.getItem(GALLERY_KEY) || "[]"); } catch { return []; }
+}
+function storeSaved(items) {
+	try { localStorage.setItem(GALLERY_KEY, JSON.stringify(items)); return true; } catch { return false; }
+}
+
+function galleryItems() {
+	const presets = Object.entries(PRESETS).map(([id, cfg]) => ({ key: id, name: PRESET_NAMES[id], cfg: { dataset: "quick", ...cfg } }));
+	const saved = loadSaved().map((it, i) => ({ key: `saved-${i}`, saved: i, name: it.name, cfg: it.cfg, thumb: it.thumb }));
+	return [...presets, ...saved];
+}
+
+function renderGallery() {
+	const cards = document.getElementById("cards");
+	cards.replaceChildren();
+	for (const it of galleryItems()) {
+		const fig = document.createElement("figure");
+		fig.className = "card";
+		const src = it.thumb || thumbs[it.key];
+		fig.innerHTML = `<div class="thumb">${src ? '<img alt="">' : "Open it once to make a preview"}</div>
+			<figcaption><b></b><br><span class="sub"></span></figcaption>
+			<div class="global"><button type="button">Open in editor</button></div>`;
+		if (src) fig.querySelector("img").src = src;
+		const set = it.cfg.dataset || "quick";
+		fig.querySelector("b").textContent = it.name;
+		fig.querySelector(".sub").textContent = `${TARGETS[set.replace(/-zoom$/, "")]?.label ?? set}${set.endsWith("-zoom") ? ", zoom" : ""} · ${it.saved === undefined ? "preset" : "saved"}`;
+		fig.querySelector("button").addEventListener("click", () => openItem(it));
+		if (it.saved !== undefined) {
+			const del = document.createElement("button");
+			del.type = "button";
+			del.textContent = "Delete";
+			del.addEventListener("click", () => {
+				const items = loadSaved();
+				items.splice(it.saved, 1);
+				storeSaved(items);
+				renderGallery();
+			});
+			fig.querySelector(".global").append(del);
+		}
+		cards.append(fig);
+	}
+}
+
+function openItem(it) {
+	showTab("editor");
+	loadDataset(it.cfg.dataset || "quick", true).then(() => {
+		applyConfig(it.cfg);
+		thumbFor = it.key;
+		schedule();
+	});
+}
+
+function showTab(name) {
+	for (const t of ["editor", "gallery"]) {
+		document.getElementById(t).hidden = t !== name;
+		document.getElementById(`tab-${t}`).setAttribute("aria-selected", String(t === name));
+	}
+	if (name === "gallery") renderGallery();
+}
+document.getElementById("tab-editor").addEventListener("click", () => showTab("editor"));
+document.getElementById("tab-gallery").addEventListener("click", () => showTab("gallery"));
+
+document.getElementById("saveGallery").addEventListener("click", () => {
+	if (!layers.length) return;
+	const nameInput = document.getElementById("saveName");
+	const name = nameInput.value.trim() || `Untitled ${new Date().toLocaleString()}`;
+	const items = loadSaved();
+	items.push({ name, cfg: getConfig(), thumb: captureThumb() });
+	if (storeSaved(items)) {
+		configMsg.textContent = `Saved "${name}" to the gallery.`;
+		nameInput.value = "";
+	} else {
+		configMsg.textContent = "This browser would not save it. Copy the JSON instead.";
+	}
+});
+
 document.getElementById("copyConfig").addEventListener("click", () => {
 	const text = JSON.stringify(getConfig(), null, 2);
 	configText.value = text;
@@ -457,9 +563,9 @@ for (const [id, t] of Object.entries(TARGETS)) targetSelect.add(new Option(t.lab
 
 let loadToken = 0;
 // Loads data/<set>/ and rebuilds the layers. A crop change on the same target keeps the settings.
-function loadDataset(set) {
+function loadDataset(set, fresh = false) {
 	const target = set.replace(/-zoom$/, "");
-	const keep = target === dataset.replace(/-zoom$/, "") && layers.length ? getConfig() : null;
+	const keep = !fresh && target === dataset.replace(/-zoom$/, "") && layers.length ? getConfig() : null;
 	const token = ++loadToken;
 	targetSelect.value = target;
 	cropSelect.value = set.endsWith("-zoom") ? "-zoom" : "";
