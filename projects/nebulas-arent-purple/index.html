@@ -34,12 +34,15 @@
 	.row input[type=range] { width: 100%; }
 	.head { display: flex; gap: 0.75rem; align-items: center; margin-bottom: 0.3rem; flex-wrap: wrap; }
 	.sub { color: var(--muted); font-size: 0.85em; }
+	fieldset p.sub { margin: 0.2rem 0 0.5rem; }
+	a { color: inherit; }
 	.global { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; }
 </style>
 </head>
 <body>
 <h1>Nebulae aren't purple</h1>
-<p>Crab Nebula (M1), Hubble WFPC2, 1999–2000. Four narrowband filters, each its own layer. Pick each layer's colour and processing.</p>
+<p>Crab Nebula (M1), Hubble WFPC2, 1999–2000. Each filter is its own layer. Pick each layer's colour and processing.</p>
+<p>Three filters each isolate one emission line. Together they show the layers of each filament. The pulsar's wind nebula lights the filaments from inside. The side facing it is most ionised ([O III]). Deeper in is partly ionised gas ([S II]). The shielded core is neutral ([O I]). The filaments are mostly hydrogen, but these lines show the structure best. The fourth filter shows the continuum glow between the filaments. The default colours follow the <a href="https://esahubble.org/news/heic0515/">2005 ESA/Hubble release</a>.</p>
 
 <div class="wrap">
 	<div class="view">
@@ -68,10 +71,14 @@
 <script>
 const DATA = "data/quick/";
 const FILTERS = [
-	{ id: "f502n", name: "F502N", line: "[O III] 502 nm", color: "#2f6bff" },
-	{ id: "f547m", name: "F547M", line: "continuum 547 nm", color: "#00c4c4" },
-	{ id: "f631n", name: "F631N", line: "[O I] 631 nm", color: "#2fe05a" },
-	{ id: "f673n", name: "F673N", line: "[S II] 673 nm", color: "#ff3a2a" },
+	{ id: "f502n", name: "F502N", line: "[O III] 500.7 nm", color: "#ff3a2a",
+	  about: "Doubly ionised oxygen: oxygen that has lost two electrons. This needs the hardest light, so it glows on the filament skins that face the pulsar's synchrotron nebula." },
+	{ id: "f547m", name: "F547M", line: "continuum ~547 nm", color: "#808080",
+	  about: "A wider band chosen to miss the bright emission lines. It shows the diffuse synchrotron glow from fast electrons spiralling in the pulsar's magnetic field, plus stars. The 2005 release did not colour this filter." },
+	{ id: "f631n", name: "F631N", line: "[O I] 630.0 nm", color: "#2f6bff",
+	  about: "Neutral oxygen. It comes from the dense, shielded cores of the filaments, where little ionising light gets in." },
+	{ id: "f673n", name: "F673N", line: "[S II] 671.6 + 673.1 nm", color: "#2fe05a",
+	  about: "Singly ionised sulphur. It traces partly ionised gas, the layer between the [O III] skin and the [O I] core of each filament." },
 ];
 
 // Params marked proc rerun the layer pipeline. The rest only recomposite.
@@ -248,6 +255,10 @@ function buildControls(L) {
 			</select>
 		</label>`;
 	fs.append(head);
+	const about = document.createElement("p");
+	about.className = "sub";
+	about.textContent = L.about;
+	fs.append(about);
 
 	const rows = [];
 	for (const P of PARAMS) {

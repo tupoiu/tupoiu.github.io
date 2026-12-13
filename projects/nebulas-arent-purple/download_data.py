@@ -18,8 +18,9 @@ Sets (download and trim):
 Finished image (finished):
               The 2005 NASA/ESA colour composite (heic0515a). About 37 MB.
 
-Filters and the colours of the 2005 release:
-  F502N [O III] blue, F547M continuum cyan, F631N [O I] green, F673N [S II] red.
+Filters and the colours of the 2005 release (heic0515):
+  F502N [O III] red, F631N [O I] blue, F673N [S II] green.
+  F547M is continuum (synchrotron glow and stars); the release gives it no colour.
 
 Raw files go to OUT/raw/<set>/. Trimmed files go to OUT/trimmed/<set>/.
 A trimmed file is the SCI array, cropped to its data and block-averaged
