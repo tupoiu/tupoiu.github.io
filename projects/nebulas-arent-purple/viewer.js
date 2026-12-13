@@ -38,6 +38,7 @@ document.getElementById("nebula-viewer").innerHTML = `
 				<button id="preset2005" type="button">2005 release colours</button>
 				<button id="presetPurple" type="button">Purple</button>
 				<button id="presetChristmas" type="button">Christmas</button>
+				<button id="presetSprayPaint" type="button">Spray paint (Ring)</button>
 			</div>
 			<div class="global">
 				<input type="text" id="saveName" placeholder="Name" aria-label="Name for the gallery">
@@ -410,16 +411,31 @@ const PURPLE = {
 	},
 };
 
+// Spray paint: Ring Nebula. Hα, [N II] and [S II] pulled apart by offsets, over a DoG of the continuum.
+const SPRAY_PAINT = {
+	dataset: "m57",
+	blend: "add",
+	layers: {
+		f469n: { visible: false, start: "#000000", color: "#1a1aff", mode: "none", intensity: 1, alpha: 1, black: 0.05, white: 1, gamma: 1, blur: 0, dx: 0, dy: 0, gain: 4, s1: 1, s2: 4 },
+		f487n: { visible: false, start: "#000000", color: "#1ad1ff", mode: "none", intensity: 1, alpha: 1, black: 0.05, white: 1, gamma: 1, blur: 0, dx: 0, dy: 0, gain: 4, s1: 1, s2: 4 },
+		f502n: { visible: true, start: "#000000", color: "#1aff75", mode: "none", intensity: 0.3, alpha: 1, black: 0.05, white: 1, gamma: 1, blur: 0, dx: 0, dy: 0, gain: 4, s1: 1, s2: 4 },
+		f547m: { visible: true, start: "#000000", color: "#808080", mode: "dog", intensity: 2.3, alpha: 1, black: 0.05, white: 1, gamma: 1, blur: 0, dx: 0, dy: 0, gain: 4, s1: 1, s2: 4 },
+		f656n: { visible: true, start: "#000000", color: "#1aa7ff", mode: "none", intensity: 0.75, alpha: 0.63, black: 0.26, white: 1, gamma: 1, blur: 0, dx: -17, dy: 17, gain: 4, s1: 1, s2: 4 },
+		f658n: { visible: true, start: "#000000", color: "#ffd11a", mode: "none", intensity: 1, alpha: 1, black: 0.05, white: 1, gamma: 1, blur: 0, dx: -19, dy: -9, gain: 4, s1: 1, s2: 4 },
+		f673n: { visible: true, start: "#000000", color: "#ff1a1a", mode: "none", intensity: 1, alpha: 1, black: 0.05, white: 1, gamma: 1, blur: 0, dx: -33, dy: -42, gain: 4, s1: 1, s2: 4 },
+	},
+};
+
 // Each preset names its source image. Clicking one loads that image fresh, then applies it.
 const PRESET_2005 = { dataset: "quick", layers: Object.fromEntries(Object.entries(TARGETS.quick.colors).map(([id, color]) => [id, { color }])) };
-const PRESETS = { preset2005: PRESET_2005, presetPurple: PURPLE, presetChristmas: CHRISTMAS };
+const PRESETS = { preset2005: PRESET_2005, presetPurple: PURPLE, presetChristmas: CHRISTMAS, presetSprayPaint: SPRAY_PAINT };
 for (const [id, cfg] of Object.entries(PRESETS)) {
 	document.getElementById(id).addEventListener("click", () => openItem({ key: id, cfg }));
 }
 
 // ---------- gallery ----------
 
-const PRESET_NAMES = { preset2005: "2005 release colours", presetPurple: "Purple", presetChristmas: "Christmas" };
+const PRESET_NAMES = { preset2005: "2005 release colours", presetPurple: "Purple", presetChristmas: "Christmas", presetSprayPaint: "Spray paint" };
 const GALLERY_KEY = "nebula-gallery";
 const thumbs = {};  // gallery key -> data URL, made after the item's first render
 let thumbFor = null;
