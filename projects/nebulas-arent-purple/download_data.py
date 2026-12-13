@@ -13,6 +13,8 @@ Run one part at a time:
   uv run download_data.py export quick     # PNGs for the web page
 
 Sets (download and trim):
+  m16         M16 Pillars of Creation, WFPC2 1995 (program 5773). 4 filters, ~1 GB.
+  m57         M57 Ring Nebula, WFC3 (program 12309). 7 filters, ~2.8 GB.
   quick       One WFPC2 pointing (1999-2000), 4 filters. About 1 GB raw.
   wfpc2-1999  All 8 WFPC2 pointings, 4 filters. About 7.5 GB raw.
   wfc3-2024   WFC3 sky-cell mosaics of the whole nebula, 4 filters. About 4.9 GB raw.
@@ -52,10 +54,10 @@ FINISHED_URLS = [
 ]
 
 
-def query(proposal, provenance):
+def query(proposal, provenance, target="M1", filters=FILTERS, radius="0.1 deg"):
     # MAST rejected the narrower query with provenance_name. This shape works.
-    print(f"querying MAST: proposal={proposal} provenance={provenance}")
-    obs = Observations.query_criteria(object_name="M1", radius="0.1 deg", filters=FILTERS)
+    print(f"querying MAST: target={target} proposal={proposal} provenance={provenance}")
+    obs = Observations.query_criteria(object_name=target, radius=radius, filters=filters)
     keep = obs["provenance_name"].astype(str) == provenance
     if proposal:
         keep &= obs["proposal_id"].astype(str) == proposal
@@ -78,6 +80,22 @@ def wfc3_rows():
         name = row["productFilename"]
         if name.startswith("hst_skycell") and name.endswith("_drc.fits"):
             yield "wfc3-2024", "", row
+
+
+def visit_rows(set_name, target, proposal, filters, instrument):
+    # Visit-level combined products look like hst_<prop>_<visit>_<inst>_<det>_<filter>_<ipppss>_drz.fits.
+    for row in query(proposal, "HAP-SVM", target, filters, "0.05 deg"):
+        name = row["productFilename"]
+        parts = name.split("_")
+        if len(parts) == 8 and parts[3] == instrument and parts[7] in ("drz.fits", "drc.fits") and len(parts[6]) == 6:
+            yield set_name, parts[2], row
+
+
+def other_rows():
+    # M16 Pillars of Creation, 1995 WFPC2 (Hester).
+    yield from visit_rows("m16", "M16", "5773", ["F502N", "F547M", "F656N", "F673N"], "wfpc2")
+    # M57 Ring Nebula, WFC3, 7 filters.
+    yield from visit_rows("m57", "M57", "12309", ["F469N", "F487N", "F502N", "F547M", "F656N", "F658N", "F673N"], "wfc3")
 
 
 def download(rows, dest):
@@ -129,6 +147,52 @@ def trim(src, dest, box, max_side):
     print(f"  {dest.name}: {data.shape[1]}x{data.shape[0]}, bin {k}")
 
 
+def zoom_box(paths, box, side, step=8):
+    """Pick the side x side window inside box with the most line emission.
+
+    Each filter is scaled between its median and 99.9th percentile, squared, and summed.
+    Windows that touch missing pixels, or come within ~50 px of them, are skipped.
+    Native pixels are kept, so the zoom is never upsampled.
+    """
+    y0, y1, x0, x1 = box
+    total = None
+    for path in paths:
+        data = fits.getdata(path, "SCI")[y0:y1, x0:x1].astype(np.float32)
+        good = np.isfinite(data) & (data != 0)
+        lo, hi = np.percentile(data[good], [50, 99.9])
+        # Squared so bright filaments beat wide diffuse glow and noise.
+        scaled = np.clip((np.where(good, data, lo) - lo) / (hi - lo), 0, 1) ** 2
+        total = scaled if total is None else total + scaled
+        valid = good if path == paths[0] else valid & good
+    # Coarse grid for speed.
+    h, w = total.shape[0] // step, total.shape[1] // step
+    coarse = total[: h * step, : w * step].reshape(h, step, w, step).mean(axis=(1, 3))
+    cvalid = valid[: h * step, : w * step].reshape(h, step, w, step).mean(axis=(1, 3))
+    # Shrink the valid area by `margin` coarse cells. Chip borders are noisy.
+    margin = 6
+    full = cvalid > 0.99
+    eroded = full.copy()
+    for dy in range(-margin, margin + 1):
+        for dx in range(-margin, margin + 1):
+            eroded &= np.roll(full, (dy, dx), axis=(0, 1))
+    cvalid = eroded.astype(np.float32)
+    n = side // step
+    if n > min(h, w):
+        return None
+
+    def window_sums(a):
+        c = np.pad(a.cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+        return c[n:, n:] - c[:-n, n:] - c[n:, :-n] + c[:-n, :-n]
+
+    signal = window_sums(coarse)
+    signal[window_sums(cvalid) < n * n] = -np.inf
+    if not np.isfinite(signal.max()):
+        return None
+    cy, cx = np.unravel_index(np.argmax(signal), signal.shape)
+    zy, zx = y0 + cy * step, x0 + cx * step
+    return zy, zy + side, zx, zx + side
+
+
 OUT = Path("/mirror-storage/nebulas-arent-purple")
 MANIFEST = Path(__file__).with_name("manifest.csv")
 app = typer.Typer(help=__doc__, no_args_is_help=True)
@@ -138,12 +202,14 @@ class DataSet(str, Enum):
     quick = "quick"
     wfpc2_1999 = "wfpc2-1999"
     wfc3_2024 = "wfc3-2024"
+    m16 = "m16"
+    m57 = "m57"
 
 
 @app.command("probe")
 def probe_cmd():
     """Query MAST and write manifest.csv. Slow: several minutes."""
-    rows = [*wfpc2_rows(), *wfc3_rows()]
+    rows = [*wfpc2_rows(), *wfc3_rows(), *other_rows()]
     with MANIFEST.open("w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["set", "visit", "filename", "uri", "size"])
@@ -165,8 +231,12 @@ def download_cmd(dataset: DataSet, out: Path = OUT):
 
 
 @app.command("trim")
-def trim_cmd(dataset: DataSet, out: Path = OUT, max_side: int = 2048):
-    """Crop and bin OUT/raw/<set>/*.fits into OUT/trimmed/<set>/."""
+def trim_cmd(dataset: DataSet, out: Path = OUT, max_side: int = 2048, zoom_side: int = 768):
+    """Crop and bin OUT/raw/<set>/*.fits into OUT/trimmed/<set>/.
+
+    Also writes *_zoom.fits: a zoom_side x zoom_side window at native
+    resolution on the brightest structure. All filters share the window.
+    """
     paths = sorted((out / "raw" / dataset.value).glob("*.fits"))
     if not paths:
         print(f"no raw files for {dataset.value}; run download first")
@@ -180,27 +250,35 @@ def trim_cmd(dataset: DataSet, out: Path = OUT, max_side: int = 2048):
     box = (b[:, 0].min(), b[:, 1].max(), b[:, 2].min(), b[:, 3].max())
     for path in paths:
         trim(path, out / "trimmed" / dataset.value / path.name.replace(".fits", "_trim.fits"), box, max_side)
+    zbox = zoom_box(paths, box, zoom_side)
+    if zbox is None:
+        print(f"no {zoom_side}px window fits inside the data; skipping zoom")
+        return
+    print(f"zoom window rows {zbox[0]}:{zbox[1]}, cols {zbox[2]}:{zbox[3]}")
+    for path in paths:
+        trim(path, out / "trimmed" / dataset.value / path.name.replace(".fits", "_zoom.fits"), zbox, zoom_side)
 
 
 @app.command("export-f32")
-def export_f32_cmd(dataset: DataSet, out: Path = OUT):
-    """Write OUT/trimmed/<set>/*.fits as float32 .f32 + .json into OUT/export/<set>/."""
-    paths = sorted((out / "trimmed" / dataset.value).glob("*_trim.fits"))
+def export_f32_cmd(dataset: DataSet, out: Path = OUT, zoom: bool = False):
+    """Write OUT/trimmed/<set>/*.fits as float32 .f32 + .json into OUT/export/<set>[-zoom]/."""
+    suffix = "_zoom.fits" if zoom else "_trim.fits"
+    paths = sorted((out / "trimmed" / dataset.value).glob(f"*{suffix}"))
     if not paths:
         print(f"no trimmed files for {dataset.value}; run trim first")
         raise typer.Exit(1)
-    dest = out / "export" / dataset.value
+    dest = out / "export" / (dataset.value + ("-zoom" if zoom else ""))
     dest.mkdir(parents=True, exist_ok=True)
     index = []
     for path in paths:
         header = fits.getheader(path)
         # Rows flipped so row 0 is the top of the image, as canvas expects.
         data = fits.getdata(path).astype("<f4")[::-1]
-        raw_path = out / "raw" / dataset.value / path.name.replace("_trim.fits", ".fits")
+        raw_path = out / "raw" / dataset.value / path.name.replace(suffix, ".fits")
         raw0, raw_sci = fits.getheader(raw_path, 0), fits.getheader(raw_path, "SCI")
         raw = lambda key: raw_sci.get(key, raw0.get(key))
         finite = data[np.isfinite(data)]
-        stem = path.name.removesuffix("_trim.fits")
+        stem = path.name.removesuffix(suffix)
         meta = {
             "file": f"{stem}.f32",
             "dtype": "float32-le",
@@ -245,7 +323,7 @@ def finished_cmd(out: Path = OUT):
 
 
 @app.command("export")
-def export_cmd(dataset: DataSet, out: Path = OUT, soft: float = 0.05):
+def export_cmd(dataset: DataSet, out: Path = OUT, soft: float = 0.05, zoom: bool = False):
     """Write OUT/trimmed/<set>/*.fits as 8-bit PNGs into data/<set>/ for the page.
 
     Each filter gets its own asinh stretch between its 0.5 and 99.9 percentiles.
@@ -253,9 +331,10 @@ def export_cmd(dataset: DataSet, out: Path = OUT, soft: float = 0.05):
     """
     from PIL import Image
 
-    dest = Path(__file__).with_name("data") / dataset.value
+    dest = Path(__file__).with_name("data") / (dataset.value + ("-zoom" if zoom else ""))
     dest.mkdir(parents=True, exist_ok=True)
-    for path in sorted((out / "trimmed" / dataset.value).glob("*_trim.fits")):
+    suffix = "_zoom.fits" if zoom else "_trim.fits"
+    for path in sorted((out / "trimmed" / dataset.value).glob(f"*{suffix}")):
         data = fits.getdata(path)
         filt = next(f for f in FILTERS if f.lower() in path.name)
         lo, hi = np.nanpercentile(data, [0.5, 99.9])
